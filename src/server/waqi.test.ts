@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { loadSnapshot, getHistory, getTimeline } from "./data";
 import { fetchWaqiSnapshot } from "./waqi";
+import { DEMO_STATIONS } from "../lib/fixtures";
+import { REGIONS } from "../lib/regions";
 
 const now = "2026-10-19T04:00:00.000Z";
 const feed = (idx = 1, overrides = {}) => ({
@@ -326,6 +328,168 @@ describe("WAQI current observations", () => {
         .mockResolvedValue(response({ status: "ok", data: [{ uid: "../evil" }] })),
     });
     expect(result.status).toBe("unavailable");
+  });
+  describe("with fewer requests than stations", () => {
+    // The location counts per region that WAQI listed on 20 December 2026: 66 in all.
+    const counts: Record<string, number> = {
+      johor: 8,
+      kedah: 4,
+      kelantan: 2,
+      melaka: 3,
+      "negeri-sembilan": 3,
+      pahang: 5,
+      perak: 5,
+      perlis: 1,
+      "pulau-pinang": 4,
+      sabah: 5,
+      sarawak: 13,
+      selangor: 5,
+      terengganu: 4,
+      "kuala-lumpur": 2,
+      labuan: 1,
+      putrajaya: 1,
+    };
+    type Listed = { uid: number; lat?: unknown; lon?: unknown; aqi?: unknown };
+    let uid = 0;
+    const located = Object.entries(counts).flatMap(([regionId, count]) => {
+      const [lon, lat] = DEMO_STATIONS.find((s) => s.regionId === regionId)!.coordinates;
+      return Array.from({ length: count }, (_, i) => ({
+        uid: ++uid,
+        lat,
+        lon,
+        regionId,
+        // The last location of each region reads highest, so ID order alone would miss it.
+        reading: 20 + i,
+      }));
+    });
+    function provider(list: Listed[], broken: number[] = []) {
+      const requested: number[] = [];
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => {
+        const pathname = new URL(String(url)).pathname;
+        if (pathname.startsWith("/v2/map")) return response({ status: "ok", data: list });
+        const id = Number(pathname.match(/@(\d+)/)?.[1]);
+        requested.push(id);
+        if (broken.includes(id)) return response({ status: "error" }, 404);
+        const at = located.find((l) => l.uid === id) ?? { reading: 300, lat: 1.29, lon: 103.85 };
+        return response(
+          feed(id, { aqi: at.reading, city: { name: `Location ${id}`, geo: [at.lat, at.lon] } }),
+        );
+      });
+      return { fetcher, requested };
+    }
+    const list = located.map(({ uid, lat, lon, reading }) => ({
+      uid,
+      lat,
+      lon,
+      aqi: String(reading),
+    }));
+    const load = (fetcher: typeof fetch) =>
+      fetchWaqiSnapshot({ token: "test-key", now: () => now, fetcher, retryDelayMs: 0 });
+
+    it("reads every region, with its highest location, before the budget runs out", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "45");
+      const { fetcher } = provider(list);
+      const result = await load(fetcher);
+      expect(fetcher).toHaveBeenCalledTimes(45);
+      expect(result.stations).toHaveLength(44);
+      expect(result.coverage).toMatchObject({ discovered: 66, limited: true });
+      expect(Object.fromEntries(result.summaries.map((s) => [s.regionId, s.value]))).toEqual(
+        Object.fromEntries(REGIONS.map((r) => [r.id, 19 + counts[r.id]])),
+      );
+    });
+    it("requests the same locations however the provider orders its list", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "45");
+      const forward = provider(list);
+      const reversed = provider([...list].reverse());
+      await load(forward.fetcher);
+      await load(reversed.fetcher);
+      expect(new Set(reversed.requested)).toEqual(new Set(forward.requested));
+    });
+    it("falls back to the second highest location when the highest is stale", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "45");
+      const sarawak = located.filter((l) => l.regionId === "sarawak");
+      const [second, highest] = sarawak.slice(-2);
+      const listed = list.map((entry) =>
+        entry.uid === highest.uid
+          ? { ...entry, aqi: "105" }
+          : entry.uid === second.uid
+            ? { ...entry, aqi: "98" }
+            : entry,
+      );
+      const { fetcher } = provider(listed);
+      const result = await load(async (url, init) =>
+        String(url).includes(`@${highest.uid}/`)
+          ? response(
+              feed(highest.uid, {
+                aqi: 105,
+                city: { name: "Stale", geo: [highest.lat, highest.lon] },
+                time: { iso: "2026-10-18T12:00:00+08:00" },
+              }),
+            )
+          : fetcher(url, init),
+      );
+      expect(result.summaries.find((s) => s.regionId === "sarawak")?.value).toBe(second.reading);
+    });
+    it("ranks list values as numbers and unreadable ones lowest", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "17");
+      const johor = located.filter((l) => l.regionId === "johor");
+      const values = ["98", "105", "-", "9"];
+      const { fetcher, requested } = provider(
+        list.map((entry) => {
+          const index = johor.findIndex((l) => l.uid === entry.uid);
+          return index < 0 ? entry : { ...entry, aqi: values[index] ?? null };
+        }),
+      );
+      await load(fetcher);
+      expect(requested.filter((id) => johor.some((l) => l.uid === id))).toEqual([johor[1].uid]);
+    });
+    it("keeps the same locations when only lower list values change", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "45");
+      const before = provider(list);
+      const after = provider(
+        list.map((entry, i) =>
+          Number(entry.aqi) <= 25 ? { ...entry, aqi: `${(40 - i) % 19}` } : entry,
+        ),
+      );
+      await load(before.fetcher);
+      await load(after.fetcher);
+      const big = new Set(
+        located.filter((l) => ["johor", "sarawak"].includes(l.regionId)).map((l) => l.uid),
+      );
+      const only = (ids: number[]) => ids.filter((id) => big.has(id)).sort((a, b) => a - b);
+      expect(only(after.requested)).toEqual(only(before.requested));
+    });
+    it("shows the location's own reading, never the one in the list", async () => {
+      const { fetcher } = provider(list.map((entry) => ({ ...entry, aqi: "499" })));
+      const result = await load(fetcher);
+      expect(result.stations).toHaveLength(66);
+      expect(Math.max(...result.observations.map((o) => o.value!))).toBe(32);
+    });
+    it("tries another location in the region when the highest one fails", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "45");
+      const highest = located.filter((l) => l.regionId === "selangor").at(-1)!;
+      const { fetcher, requested } = provider(list, [highest.uid]);
+      const result = await load(fetcher);
+      expect(requested).toContain(highest.uid);
+      expect(result.stations.map((s) => s.id)).not.toContain(`waqi-${highest.uid}`);
+      expect(result.summaries.find((s) => s.regionId === "selangor")?.value).not.toBeNull();
+    });
+    it("asks for locations outside Malaysia or without usable coordinates last", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "17");
+      const extra: Listed[] = [
+        { uid: 901, lat: 1.29, lon: 103.85, aqi: "300" },
+        { uid: 902, aqi: "300" },
+        { uid: 903, lat: "bad", lon: 999, aqi: "300" },
+      ];
+      const { fetcher, requested } = provider([...extra, ...list]);
+      const result = await load(fetcher);
+      expect(requested.filter((id) => id > 900)).toEqual([]);
+      expect(result.summaries.every((s) => s.value !== null)).toBe(true);
+      vi.unstubAllEnvs();
+      const unlimited = provider([...extra, ...list.slice(0, 40)]);
+      await load(unlimited.fetcher);
+      expect(unlimited.requested.slice(-3)).toEqual([901, 902, 903]);
+    });
   });
   it("deduplicates candidates and bounds hydration to 80 with four concurrent requests", async () => {
     let active = 0,
