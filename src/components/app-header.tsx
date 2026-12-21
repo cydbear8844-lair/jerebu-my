@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { Bookmark, Globe2, Map, SlidersHorizontal } from "lucide-react";
 import { usePreferences } from "./preferences";
+import { ServerMessage } from "./server-message";
 import type { Snapshot } from "@/lib/types";
 import { formatMYT } from "@/lib/domain";
 
@@ -20,7 +21,12 @@ export function AppHeader({ snapshot }: { snapshot: Snapshot }) {
         {lang === "en" ? "Skip to content" : "Langkau ke kandungan"}
       </a>
       <header className="app-header">
-        <Link prefetch={false} href="/" className="brand" aria-label="JEREBU / MY home">
+        <Link
+          prefetch={false}
+          href="/"
+          className="brand"
+          aria-label={lang === "en" ? "JEREBU / MY home" : "JEREBU / MY, laman utama"}
+        >
           <span className="brand-mark" aria-hidden="true">
             <i />
             <i />
@@ -84,13 +90,17 @@ export function SourceBanner({ snapshot }: { snapshot: Snapshot }) {
           {mode === "demo" ? t("demo") : status === "available" ? "WAQI · AQI" : t("noLive")}
         </strong>
         <span>
-          {mode === "demo"
-            ? t("demoNote")
-            : status === "available"
-              ? lang === "en"
-                ? `Latest observations · retrieved ${formatMYT(snapshot.asOf)} MYT · provider-reported, unvalidated`
-                : `Pemerhatian terkini · diperoleh ${formatMYT(snapshot.asOf)} MYT · laporan pembekal, belum disahkan`
-              : snapshot.message}
+          {mode === "demo" ? (
+            t("demoNote")
+          ) : status === "available" ? (
+            lang === "en" ? (
+              `Latest observations · retrieved ${formatMYT(snapshot.asOf, lang)} MYT · provider-reported, unvalidated`
+            ) : (
+              `Pemerhatian terkini · diperoleh ${formatMYT(snapshot.asOf, lang)} MYT · laporan pembekal, belum disahkan`
+            )
+          ) : (
+            <ServerMessage message={snapshot.message} />
+          )}
         </span>
         <Link prefetch={false} href="/about">
           {t("sources")} <span aria-hidden="true">↗</span>

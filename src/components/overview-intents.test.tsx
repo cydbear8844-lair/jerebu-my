@@ -236,3 +236,48 @@ it.each([
   );
   expect(screen.getByRole("dialog")).not.toHaveTextContent("Demo snapshot");
 });
+
+it("explains an empty saved filter and keeps one name for the toggle", () => {
+  render(<Overview initial={fixture()} />);
+  const toggle = screen.getByRole("button", { name: "Show saved regions only" });
+  expect(toggle).toHaveAttribute("aria-pressed", "false");
+  fireEvent.click(toggle);
+  expect(toggle).toHaveAttribute("aria-pressed", "true");
+  expect(toggle).toHaveAccessibleName("Show saved regions only");
+  expect(screen.getByText(/No saved regions yet/)).toBeVisible();
+  fireEvent.click(toggle);
+  fireEvent.change(screen.getByRole("textbox", { name: "Search regions" }), {
+    target: { value: "zzz" },
+  });
+  expect(screen.getByText(/No matching regions/)).toBeVisible();
+});
+
+it.each([
+  ["en", "1 station", "0 stations"],
+  ["bm", "1 stesen", "0 stesen"],
+])("counts legend stations in %s", (lang, one, none) => {
+  localStorage.setItem("jerebu-language", lang);
+  render(<Overview initial={fixture()} />);
+  const legend = document.querySelector(".map-legend")!;
+  expect(legend).toHaveTextContent(one);
+  expect(legend).toHaveTextContent(none);
+});
+
+it("closes wind settings on Escape and on an outside press", () => {
+  render(<Overview initial={fixture()} />);
+  fireEvent.change(screen.getByRole("combobox", { name: "Map layers" }), {
+    target: { value: "combined" },
+  });
+  const panel = document.querySelector<HTMLDetailsElement>(".wind-settings")!;
+  const summary = panel.querySelector("summary")!;
+  panel.open = true;
+  panel.querySelector("select")!.focus();
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  expect(panel.open).toBe(false);
+  expect(summary).toHaveFocus();
+  panel.open = true;
+  fireEvent.pointerDown(panel.querySelector("select")!);
+  expect(panel.open).toBe(true);
+  fireEvent.pointerDown(document.body);
+  expect(panel.open).toBe(false);
+});

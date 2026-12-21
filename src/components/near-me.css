@@ -19,9 +19,12 @@
 .near-me-card {
   position: absolute;
   z-index: 8;
-  right: 18px;
-  bottom: 76px;
-  width: min(300px, calc(100% - 36px));
+  /* Left of the zoom buttons, between the view buttons and the map credits. */
+  right: 76px;
+  bottom: 28px;
+  max-height: calc(100% - 96px);
+  overflow-y: auto;
+  width: min(320px, calc(100% - 94px));
   padding: 16px;
   background: var(--surface-panel);
   color: var(--text-main);
@@ -152,14 +155,15 @@
     transform: rotate(360deg);
   }
 }
-@media (max-width: 599px) {
+@media (max-width: 700px) {
+  /* Follows the map instead of covering a phone-sized one. */
   .near-me-card {
-    right: 12px;
-    bottom: 24px;
-    width: calc(100% - 24px);
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-height: none;
     padding: 12px 15px;
-    max-height: 45%;
-    overflow-y: auto;
+    box-shadow: none;
   }
   .near-me-card p {
     margin-bottom: 4px;

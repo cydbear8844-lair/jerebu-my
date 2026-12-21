@@ -9,7 +9,7 @@ import { usePreferences } from "./preferences";
 import { Category } from "./reading";
 
 export function StationTable({ stations, snapshot }: { stations: Station[]; snapshot: Snapshot }) {
-  const { t } = usePreferences();
+  const { t, lang } = usePreferences();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("name");
   const rows = stations
@@ -46,12 +46,12 @@ export function StationTable({ stations, snapshot }: { stations: Station[]; snap
       <div className="table-scroll">
         <table>
           <caption className="sr-only">
-            {t("stations")} — {snapshot.sourceId}, {indexDefinition(snapshot.indexScale).label}
+            {t("stations")}: {snapshot.sourceId}, {indexDefinition(snapshot.indexScale).label}
           </caption>
           <thead>
             <tr>
               <th>{t("station")}</th>
-              <th>{indexDefinition(snapshot.indexScale).unit}</th>
+              <th>{indexDefinition(snapshot.indexScale).unit || t("index")}</th>
               <th>{t("category")}</th>
               <th>{t("time")} (MYT)</th>
               <th>{t("freshness")}</th>
@@ -68,14 +68,24 @@ export function StationTable({ stations, snapshot }: { stations: Station[]; snap
                       <ArrowUpRight size={14} />
                     </Link>
                   </td>
-                  <td className="table-reading">{observation?.value ?? "—"}</td>
+                  <td
+                    className={
+                      observation?.value == null ? "table-reading no-data" : "table-reading"
+                    }
+                  >
+                    {observation?.value ?? t("noData")}
+                  </td>
                   <td>
                     <Category
                       value={status === "fresh" ? (observation?.value ?? null) : null}
                       scale={snapshot.indexScale}
                     />
                   </td>
-                  <td>{observation?.observedAt ? formatMYT(observation.observedAt) : "—"}</td>
+                  <td>
+                    {observation?.observedAt
+                      ? formatMYT(observation.observedAt, lang)
+                      : t("noData")}
+                  </td>
                   <td>
                     <span className={`freshness freshness-${status}`}>
                       {t(

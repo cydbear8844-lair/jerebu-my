@@ -18,7 +18,7 @@ import { projectSupportAvailable } from "@/lib/project-info";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "JEREBU / MY — Malaysia air quality", template: "%s | JEREBU / MY" },
+  title: { default: "Malaysia air quality | JEREBU / MY", template: "%s | JEREBU / MY" },
   description:
     "Explore Malaysia's regions, source-labelled air-quality observations and explicit demo history, with licensed administrative boundaries.",
   robots: { index: false, follow: false },

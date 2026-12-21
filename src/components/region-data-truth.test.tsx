@@ -80,7 +80,7 @@ describe("regional observation and source truth", () => {
     },
   );
   it.each([
-    ["en", "Demo snapshot", "Data & sources", "DEMO DATA — NOT CURRENT READINGS"],
+    ["en", "Demo snapshot", "Data & sources", "DEMO DATA: NOT CURRENT READINGS"],
     ["bm", "Masa rujukan demo", "Data & sumber", "DATA DEMO"],
   ])("retains demo clock wording and disclosure in %s", (lang, label, sources, disclosure) => {
     localStorage.setItem("jerebu-language", lang);

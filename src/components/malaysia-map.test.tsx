@@ -94,6 +94,7 @@ it.each([
     getContainer: () => container,
     fitBounds,
     stop: vi.fn(),
+    resize: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
     once: vi.fn(),

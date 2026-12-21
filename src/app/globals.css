@@ -313,17 +313,6 @@ svg {
   padding: 24px 0 20px;
   gap: 24px;
 }
-.heading-kicker {
-  font-size: 9px;
-  color: var(--text-muted);
-  letter-spacing: 0.08em;
-  margin-bottom: 5px;
-}
-.heading-kicker span {
-  padding-left: 14px;
-  margin-left: 14px;
-  border-left: 1px solid var(--border-muted);
-}
 .overview-heading h1 {
   font-size: clamp(30px, 3.1vw, 44px);
 }
@@ -562,33 +551,6 @@ svg {
   background-color: #0c1417;
   background-image: radial-gradient(ellipse at 60% 48%, #142124 0%, #0c1417 72%);
 }
-.map-coordinate {
-  pointer-events: none;
-  z-index: 2;
-  position: absolute;
-  color: #93aaac;
-  font-size: 8px;
-  display: flex;
-  justify-content: space-between;
-  top: 12px;
-  left: 20px;
-  right: 20px;
-  letter-spacing: 0.05em;
-}
-.map-coordinate span {
-  opacity: 0.6;
-  font-size: 7px;
-}
-.map-intro {
-  position: absolute;
-  pointer-events: none;
-  top: 45px;
-  left: 24px;
-}
-.map-intro p {
-  font-size: 10px;
-  margin-top: 4px;
-}
 .section-label {
   color: var(--text-muted);
   font-size: 10px;
@@ -637,15 +599,7 @@ svg {
   border-top: 1px solid var(--border-muted);
 }
 .map-legend {
-  position: absolute;
-  bottom: 24px;
-  left: 22px;
-  right: 22px;
-  pointer-events: none;
-  background: #101a1df0;
   border-top: 1px solid var(--border-muted);
-  padding-top: 13px;
-  z-index: 3;
 }
 .map-legend h3 {
   font-size: 16px;
@@ -728,7 +682,7 @@ svg {
   color: var(--text-muted);
 }
 .north-mark b {
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 400;
 }
 .north-mark i {
@@ -811,7 +765,6 @@ svg {
 .anchor-point {
   height: 4px;
   width: 4px;
-  background: var(--accent-ui);
 }
 .territory-callout:hover {
   border-color: var(--accent-ui);
@@ -819,7 +772,6 @@ svg {
 .sea-label {
   pointer-events: none;
   color: #91a5a6;
-  opacity: 0.65;
   font-family: "Barlow Condensed", sans-serif;
   font-size: 11px;
   letter-spacing: 0.15em;
@@ -828,11 +780,9 @@ svg {
 .sea-label.strait {
   display: block;
   transform: rotate(-55deg);
-  font-size: 9px;
 }
 .geographic-label {
-  color: #668082;
-  opacity: 0.65;
+  color: #91a5a6;
   font-family: "Barlow Condensed", sans-serif;
   letter-spacing: 0.3em;
   font-size: 18px;
@@ -1682,9 +1632,6 @@ td .category {
   .near-button {
     padding: 10px 16px;
   }
-  .map-intro {
-    top: 86px;
-  }
   .map-views {
     left: 16px;
     right: auto;
@@ -1696,9 +1643,6 @@ td .category {
   .legend-categories {
     gap: 12px;
     flex-wrap: wrap;
-  }
-  .map-legend {
-    bottom: 25px;
   }
   .map-controls {
     bottom: 150px;
@@ -1744,9 +1688,6 @@ td .category {
     padding-left: 24px;
     padding-right: 24px;
     gap: 10px;
-  }
-  .data-banner > span {
-    display: none;
   }
   .overview-heading {
     padding: 20px 0;
@@ -1796,16 +1737,8 @@ td .category {
     grid-template-columns: repeat(3, 1fr);
     gap: 12px;
   }
-  .map-legend {
-    left: 16px;
-    right: 16px;
-  }
   .map-controls {
     bottom: 190px;
-  }
-  .map-intro {
-    top: 85px;
-    left: 16px;
   }
   .map-preview {
     left: 15px;
@@ -1912,9 +1845,6 @@ td .category {
   .data-banner strong {
     letter-spacing: 0;
   }
-  .data-banner a {
-    font-size: 8px;
-  }
   .overview-page {
     padding: 0 16px 20px;
   }
@@ -1928,9 +1858,6 @@ td .category {
   .overview-heading p {
     font-size: 10px;
     margin-top: 5px;
-  }
-  .heading-kicker {
-    font-size: 8px;
   }
   .snapshot-stamp {
     display: flex;
@@ -2061,14 +1988,6 @@ td .category {
   .map-shell {
     min-height: 320px;
   }
-  .map-coordinate {
-    left: 12px;
-    right: 12px;
-    font-size: 7px;
-  }
-  .map-coordinate span {
-    font-size: 6px;
-  }
   .map-views {
     top: 33px;
     left: 11px;
@@ -2080,16 +1999,6 @@ td .category {
     flex: 1;
     font-size: 8px;
     padding: 7px 6px;
-  }
-  .map-intro {
-    top: 93px;
-    left: 14px;
-  }
-  .map-intro .section-label {
-    font-size: 10px;
-  }
-  .map-intro p {
-    font-size: 9px;
   }
   .map-preview {
     display: none;
@@ -2132,12 +2041,6 @@ td .category {
     width: 44px;
     height: 44px;
   }
-  .map-legend {
-    bottom: 28px;
-    left: 14px;
-    right: 14px;
-    padding-top: 11px;
-  }
   .map-legend h3 {
     font-size: 17px;
   }
@@ -2156,14 +2059,11 @@ td .category {
     font-size: 9px;
     line-height: 1.7;
   }
-  .sea-label {
-    font-size: 7px;
-  }
   .sea-label.strait {
     display: none;
   }
   .geographic-label {
-    font-size: 10px;
+    font-size: 12px;
   }
   .map-attribution {
     font-size: 6px;

@@ -34,10 +34,13 @@ export function Reading({
   scale?: string;
   size?: "large" | "small";
 }) {
+  const { t } = usePreferences();
   const category = categoryFor(value, scale);
+  if (value === null)
+    return <span className={`reading reading-${size} no-data`}>{t("noData")}</span>;
   return (
     <span className={`reading reading-${size}`} style={{ color: category?.color ?? "#A4B7B7" }}>
-      {value ?? "—"}
+      {value}
       <small>{indexDefinition(scale).unit}</small>
     </span>
   );

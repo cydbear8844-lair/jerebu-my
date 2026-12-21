@@ -77,6 +77,24 @@ function inRing(point: [number, number], ring: Position[]): boolean {
   return inside;
 }
 
+/** Returns [west, south, east, north]. */
+export function geometryBounds(geometry: Geometry): [number, number, number, number] {
+  const bounds: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  const polygons =
+    geometry.type === "Polygon"
+      ? [geometry.coordinates]
+      : geometry.type === "MultiPolygon"
+        ? geometry.coordinates
+        : [];
+  for (const [longitude, latitude] of polygons.flat(2)) {
+    bounds[0] = Math.min(bounds[0], longitude);
+    bounds[1] = Math.min(bounds[1], latitude);
+    bounds[2] = Math.max(bounds[2], longitude);
+    bounds[3] = Math.max(bounds[3], latitude);
+  }
+  return bounds;
+}
+
 export function pointInMalaysia(
   point: [number, number],
   geography: FeatureCollection<Geometry>,

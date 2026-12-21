@@ -17,6 +17,7 @@ import type { LngLatBoundsLike, PaddingOptions } from "maplibre-gl";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { Map, MapGeoJSON, MapMarker, MarkerContent, useMap } from "./ui/map";
 import { categoryFor } from "@/lib/domain";
+import { REGIONS } from "@/lib/regions";
 import type { RegionSummary, Station } from "@/lib/types";
 import { usePreferences } from "./preferences";
 import { MapRegionLabels } from "./map-region-labels";
@@ -72,6 +73,24 @@ function regionalPadding(): PaddingOptions {
   return { top: 85, bottom: 55, left: 45, right: panelWidth + 45 };
 }
 
+function nationalPadding(container: HTMLElement): PaddingOptions {
+  // Clears the view buttons above and the zoom buttons: a row below on phones, a column otherwise.
+  // The wider left margin is sea room for the west-coast labels, the deep top one on phones for
+  // the east-coast column and Labuan.
+  return window.innerWidth <= 700
+    ? { top: 106, bottom: 96, left: 90, right: 14 }
+    : {
+        top: 72,
+        bottom: 36,
+        left: Math.round(Math.max(90, Math.min(150, container.clientWidth * 0.12))),
+        right: 84,
+      };
+}
+
+const MAP_GROUND = "#10191c";
+// Strong enough to tell categories apart, lighter where wind trails cross it.
+const FILL_STRENGTH = { air: 0.6, combined: 0.42, wind: 0.28 };
+
 class MapBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
   { failed: boolean }
@@ -97,7 +116,7 @@ function MapController({
   location?: NearMeController;
 }) {
   const { map, isLoaded } = useMap();
-  const { t } = usePreferences();
+  const { lang, t } = usePreferences();
   const previousRegion = useRef<string | undefined>(undefined);
   const mounted = useRef(false);
   const overviewCamera = useRef<{
@@ -122,20 +141,13 @@ function MapController({
         zoom: map.getZoom(),
         padding: map.getPadding(),
       };
+    // The stage changes height between the overview and a region, before any resize event.
+    map.resize();
     const fit = (duration = 0) => {
       map.stop();
       shell?.setAttribute("data-camera-state", duration ? "moving" : "idle");
-      const legend = container.closest(".map-stage")?.querySelector<HTMLElement>(".map-legend");
-      const legendHeight =
-        legend && getComputedStyle(legend).display !== "none"
-          ? legend.getBoundingClientRect().height
-          : 0;
       map.fitBounds(boundsFor(geography, regionId), {
-        padding: regionId
-          ? regionalPadding()
-          : container.clientWidth < 500
-            ? { top: 95, bottom: Math.max(155, legendHeight + 50), left: 18, right: 18 }
-            : { top: 100, bottom: Math.max(155, legendHeight + 50), left: 48, right: 60 },
+        padding: regionId ? regionalPadding() : nationalPadding(container),
         duration,
         absolutePadding: true,
         bearing: 0,
@@ -177,7 +189,18 @@ function MapController({
             Math.abs(camera.height - container.clientHeight) <
               Math.max(30, container.clientHeight * 0.1)
           )
-            map.jumpTo({ center: camera.center, zoom: camera.zoom, bearing: 0, pitch: 0 });
+            map.jumpTo({
+              center: camera.center,
+              zoom: camera.zoom,
+              // The saved centre is relative to the padding that was in force.
+              padding: ["top", "bottom", "left", "right"].every((side) =>
+                Number.isFinite(camera.padding?.[side]),
+              )
+                ? camera.padding
+                : map.getPadding(),
+              bearing: 0,
+              pitch: 0,
+            });
         }
       } catch {
         /* Camera restoration is optional when session storage is unavailable. */
@@ -197,6 +220,7 @@ function MapController({
           JSON.stringify({
             center: map.getCenter().toArray(),
             zoom: map.getZoom(),
+            padding: map.getPadding(),
             width: container.clientWidth,
             height: container.clientHeight,
           }),
@@ -229,9 +253,19 @@ function MapController({
     };
   }, [map, isLoaded, geography, regionId, onReady]);
 
+  useEffect(() => {
+    const region = REGIONS.find((r) => r.id === regionId);
+    const name = region && (lang === "bm" ? region.nameBm : region.name);
+    map
+      ?.getContainer()
+      .querySelector("canvas")
+      ?.setAttribute("aria-label", name ? `${t("regionMap")}: ${name}` : t("interactiveMap"));
+  }, [map, regionId, lang, t]);
+
   function frame(bounds: LngLatBoundsLike) {
-    map?.fitBounds(bounds, {
-      padding: regionId ? regionalPadding() : { top: 80, bottom: 110, left: 50, right: 50 },
+    if (!map) return;
+    map.fitBounds(bounds, {
+      padding: regionId ? regionalPadding() : nationalPadding(map.getContainer()),
       duration: reducedMotion() ? 0 : 400,
       absolutePadding: true,
       bearing: 0,
@@ -242,7 +276,7 @@ function MapController({
   return (
     <>
       {!regionId && (
-        <div className="map-views" aria-label="Map viewport">
+        <div className="map-views" role="group" aria-label={t("mapViews")}>
           <button onClick={() => frame(boundsFor(geography))}>{t("allMalaysia")}</button>
           <button
             onClick={() =>
@@ -377,14 +411,7 @@ export function MalaysiaMap({
     shell.current?.setAttribute("data-map-loaded", "true");
   }, []);
   return (
-    <div
-      className={`map-shell ${regionId ? "regional-map" : ""}`}
-      ref={shell}
-      aria-label={regionId ? `${regionId} region map` : "Interactive Malaysia region map"}
-    >
-      <div className="map-coordinate top">
-        07° N <span>MY / ADMINISTRATIVE REGIONS</span> 119° E
-      </div>
+    <div className={`map-shell ${regionId ? "regional-map" : ""}`} ref={shell}>
       {error ? (
         fallback
       ) : !colored || !geography ? (
@@ -398,7 +425,7 @@ export function MalaysiaMap({
             theme="dark"
             center={[109, 4]}
             zoom={4}
-            minZoom={3}
+            minZoom={2.5}
             maxZoom={13}
             dragRotate={false}
             pitchWithRotate={false}
@@ -420,8 +447,18 @@ export function MalaysiaMap({
               promoteId="regionId"
               interactive={Boolean(onSelect) && !wind?.inspecting}
               fillPaint={{
-                "fill-color": ["get", "color"],
-                "fill-opacity": 0.28,
+                // Mixed with the ground and drawn solid. A see-through fill is painted twice where
+                // its triangles overlap, which leaves lines across a state.
+                "fill-color": [
+                  "interpolate",
+                  ["linear"],
+                  FILL_STRENGTH[windMode],
+                  0,
+                  MAP_GROUND,
+                  1,
+                  ["to-color", ["get", "color"]],
+                ],
+                "fill-opacity": 1,
                 "fill-color-transition": { duration: 0 },
               }}
               linePaint={{
@@ -439,6 +476,8 @@ export function MalaysiaMap({
               activeId={activeId}
               regionId={regionId}
               summaries={summaries}
+              geography={geography}
+              indexScale={indexScale}
               onHover={onHover}
               onSelect={wind?.inspecting ? undefined : onSelect}
               showValues={windMode !== "wind"}
@@ -465,7 +504,7 @@ export function MalaysiaMap({
               <>
                 <MapMarker longitude={107.1} latitude={4.4}>
                   <MarkerContent>
-                    <span className="sea-label">SOUTH CHINA SEA</span>
+                    <span className="sea-label">{t("southChinaSea")}</span>
                   </MarkerContent>
                 </MapMarker>
                 <MapMarker longitude={111.5} latitude={0.75}>
@@ -475,7 +514,7 @@ export function MalaysiaMap({
                 </MapMarker>
                 <MapMarker longitude={99.5} latitude={2.75}>
                   <MarkerContent>
-                    <span className="sea-label strait">STRAIT OF MALACCA</span>
+                    <span className="sea-label strait">{t("straitOfMalacca")}</span>
                   </MarkerContent>
                 </MapMarker>
               </>

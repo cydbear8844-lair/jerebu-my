@@ -79,11 +79,15 @@ export function StationDashboard({
             <dl className="compact-dl">
               <div>
                 <dt>{t("observation")}</dt>
-                <dd>{observation?.observedAt ? formatMYT(observation.observedAt) : "—"}</dd>
+                <dd>
+                  {observation?.observedAt ? formatMYT(observation.observedAt, lang) : t("noData")}
+                </dd>
               </div>
               <div>
                 <dt>{t("retrieved")}</dt>
-                <dd>{observation?.fetchedAt ? formatMYT(observation.fetchedAt) : "—"}</dd>
+                <dd>
+                  {observation?.fetchedAt ? formatMYT(observation.fetchedAt, lang) : t("noData")}
+                </dd>
               </div>
               <div>
                 <dt>{t("coordinates")}</dt>
@@ -93,7 +97,7 @@ export function StationDashboard({
               </div>
               <div>
                 <dt>{t("source")}</dt>
-                <dd>{snapshot.sourceId || "—"}</dd>
+                <dd>{snapshot.sourceId || t("noData")}</dd>
               </div>
             </dl>
             {snapshot.mode === "demo" && <p>{t("demoClock")}</p>}

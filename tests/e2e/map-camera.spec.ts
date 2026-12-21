@@ -25,6 +25,9 @@ for (const { viewport, reducedMotion } of [
       await page
         .getByRole("combobox", { name: "Map layers", exact: true })
         .selectOption("combined");
+      // The wind bar opens above the map and moves it, so positions count only once it is there.
+      const field = page.locator(".wind-source-canvas");
+      await expect(field).toHaveAttribute("data-valid-at", "2026-09-21T04:00:00.000Z");
       const canvas = page.locator("canvas.maplibregl-canvas");
       const original = await canvas.elementHandle();
       await canvas.scrollIntoViewIfNeeded();
@@ -46,8 +49,6 @@ for (const { viewport, reducedMotion } of [
           return current ? Math.hypot(current.x - entry.x, current.y - entry.y) : Infinity;
         })
         .toBeLessThan(2);
-      const field = page.locator(".wind-source-canvas");
-      await expect(field).toHaveAttribute("data-valid-at", "2026-09-21T04:00:00.000Z");
       if (reducedMotion === "reduce") {
         await expect(field).toHaveAttribute("data-running", "false");
       } else {
