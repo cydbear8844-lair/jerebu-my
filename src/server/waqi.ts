@@ -1,8 +1,9 @@
 import "server-only";
 import { setTimeout as wait } from "node:timers/promises";
+import type { FeatureCollection, Geometry } from "geojson";
 import { z } from "zod";
 import { summarizeRegion, timestampSchema } from "../lib/domain";
-import { pointInMalaysia } from "../lib/nearest-station";
+import { geometryBounds, pointInMalaysia } from "../lib/nearest-station";
 import { REGIONS } from "../lib/regions";
 import type { Attribution, Observation, Snapshot, Station } from "../lib/types";
 import { loadGeography } from "./geography";
@@ -12,7 +13,18 @@ export const WAQI_HISTORY_REASON =
 const attribution = [{ name: "World Air Quality Index project", url: "https://waqi.info/" }];
 const selection = { sourceId: "waqi", indexScale: "WAQI_AQI", observationKind: "observed" };
 export const WAQI_HYDRATION_BUDGET_MS = 20_000;
-const candidateSchema = z.array(z.object({ uid: z.number().int().positive() })).max(2000);
+// Only uid is required: the other fields decide the order of requests, never a displayed reading.
+const candidateSchema = z
+  .array(
+    z.object({
+      uid: z.number().int().positive(),
+      lat: z.number().optional().catch(undefined),
+      lon: z.number().optional().catch(undefined),
+      aqi: z.coerce.number().catch(-1),
+    }),
+  )
+  .max(2000);
+type Candidate = z.infer<typeof candidateSchema>[number];
 const feedSchema = z.object({
   idx: z.number().int().positive(),
   aqi: z.unknown(),
@@ -146,6 +158,60 @@ async function request(
   throw new ProviderFailure("WAQI request failed.");
 }
 
+function regionLocator(geography: FeatureCollection<Geometry>) {
+  // The bounds check skips nearly all of the polygon work, which counts against Worker CPU time.
+  const areas = geography.features.map((feature) => ({
+    regionId: feature.properties?.regionId,
+    bounds: geometryBounds(feature.geometry),
+    collection: { type: "FeatureCollection" as const, features: [feature] },
+  }));
+  return ([lon, lat]: [number, number]) => {
+    const matches = areas.filter(
+      ({ bounds: [west, south, east, north], collection }) =>
+        lon >= west &&
+        lon <= east &&
+        lat >= south &&
+        lat <= north &&
+        pointInMalaysia([lon, lat], collection),
+    );
+    return matches.length === 1
+      ? REGIONS.find((region) => region.id === matches[0].regionId)?.id
+      : undefined;
+  };
+}
+
+/**
+ * A request budget can be smaller than the number of locations. Each region's highest listed
+ * location comes first, because it sets the region's headline value, then the second highest in
+ * case the first is stale or fails. The others follow one per region at a time in uid order, so
+ * the same locations keep appearing between loads.
+ */
+function requestOrder(
+  candidates: Candidate[],
+  regionAt: ReturnType<typeof regionLocator>,
+): number[] {
+  const unique = [...new Map(candidates.map((c) => [c.uid, c])).values()].sort(
+    (a, b) => a.uid - b.uid,
+  );
+  const regions = new Map<string, Candidate[]>();
+  const unplaced: number[] = [];
+  for (const candidate of unique) {
+    const { lat, lon, uid } = candidate;
+    const regionId = lat === undefined || lon === undefined ? undefined : regionAt([lon, lat]);
+    if (!regionId) unplaced.push(uid);
+    else regions.set(regionId, [...(regions.get(regionId) ?? []), candidate]);
+  }
+  const queues = [...regions.values()].map((group) => {
+    const highest = [...group].sort((a, b) => b.aqi - a.aqi).slice(0, 2);
+    return [...highest, ...group.filter((c) => !highest.includes(c))].map((c) => c.uid);
+  });
+  const rounds = Math.max(0, ...queues.map((queue) => queue.length));
+  const placed = Array.from({ length: rounds }, (_, round) =>
+    queues.flatMap((queue) => queue.slice(round, round + 1)),
+  ).flat();
+  return [...placed, ...unplaced];
+}
+
 export function hasWaqiToken(token = process.env.WAQI_API_TOKEN ?? ""): boolean {
   return /^[A-Za-z0-9_-]{1,200}$/.test(token) && token.toLowerCase() !== "demo";
 }
@@ -177,9 +243,9 @@ export async function fetchWaqiSnapshot(options: Options = {}): Promise<Snapshot
     const candidates = candidateSchema.parse(
       await request("/v2/map/bounds/", token, fetcher, delay, signal, admit),
     );
-    const ids = [...new Set(candidates.map((c) => c.uid))].sort((a, b) => a - b);
+    const regionAt = regionLocator(await loadGeography(signal));
+    const ids = requestOrder(candidates, regionAt);
     const selected = ids.slice(0, 80);
-    const geography = await loadGeography(signal);
     const stations: Station[] = [];
     const observations: Observation[] = [];
     let omitted = 0,
@@ -201,11 +267,8 @@ export async function fetchWaqiSnapshot(options: Options = {}): Promise<Snapshot
             }
             const data = parsed.data;
             const coordinates: [number, number] = [data.city.geo[1], data.city.geo[0]];
-            const regions = geography.features.filter((feature) =>
-              pointInMalaysia(coordinates, { type: "FeatureCollection", features: [feature] }),
-            );
-            const regionId = regions.length === 1 ? regions[0].properties?.regionId : undefined;
-            if (!REGIONS.some((r) => r.id === regionId)) {
+            const regionId = regionAt(coordinates);
+            if (!regionId) {
               omitted++;
               continue;
             }
