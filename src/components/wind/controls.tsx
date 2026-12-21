@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pause, Play, Settings2, Crosshair } from "lucide-react";
 import { usePreferences } from "../preferences";
+import { ServerMessage } from "../server-message";
 import { useWindField, type WindPreferences } from "@/lib/use-wind";
 import { describeWind, sampleWind, type WindPosition, WIND_COLOR_STOPS } from "@/lib/wind";
 import { formatMYT } from "@/lib/domain";
@@ -111,6 +112,25 @@ export function WindControls({ wind }: { wind: WindController }) {
   const enabled = p.mode !== "air";
   const vector = field && wind.point ? sampleWind(field, wind.point.lng, wind.point.lat) : null;
   const reading = vector ? describeWind(vector) : null;
+  const settings = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => {
+      const panel = settings.current;
+      if (panel?.open && !panel.contains(event.target as Node)) panel.open = false;
+    };
+    const escape = (event: KeyboardEvent) => {
+      const panel = settings.current;
+      if (event.key !== "Escape" || !panel?.open) return;
+      if (panel.contains(document.activeElement)) panel.querySelector("summary")?.focus();
+      panel.open = false;
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
   return (
     <section
       className="wind-toolbar"
@@ -162,7 +182,7 @@ export function WindControls({ wind }: { wind: WindController }) {
               <Crosshair size={15} />
               {bm ? "Periksa angin" : "Inspect wind"}
             </button>
-            <details className="wind-settings">
+            <details className="wind-settings" ref={settings}>
               <summary>
                 <Settings2 size={16} />
                 {bm ? "Tetapan angin" : "Wind settings"}
@@ -259,38 +279,48 @@ export function WindControls({ wind }: { wind: WindController }) {
       {enabled && (
         <>
           <div className="wind-status" role="status" data-wind-valid-at={field?.validAt ?? ""}>
-            {wind.loading || wind.pending
-              ? bm
-                ? "Memuatkan angin untuk masa dipilih…"
-                : "Loading wind for selected time…"
-              : wind.error
-                ? `${bm ? "Angin tidak tersedia untuk masa ini" : "Wind unavailable for this time"}: ${wind.error}`
-                : field && (
-                    <>
-                      <strong>
-                        {field.source === "demo"
-                          ? bm
-                            ? "ANGIN DEMO SINTETIK"
-                            : "SYNTHETIC DEMO WIND"
-                          : bm
-                            ? "Angin model pada 10 m"
-                            : "Modelled wind at 10 m"}
-                      </strong>
-                      <span>
-                        {formatMYT(field.validAt)} MYT ·{" "}
-                        {field.kind === "historical-forecast"
-                          ? bm
-                            ? "Ramalan berarkib"
-                            : "Archived forecast"
-                          : field.model}
-                      </span>
-                      <span>
-                        {bm
-                          ? "Animasi dibesarkan untuk kejelasan (6000×)"
-                          : "Animation exaggerated for visibility (6000×)"}
-                      </span>
-                    </>
-                  )}
+            {wind.loading || wind.pending ? (
+              bm ? (
+                "Memuatkan angin untuk masa dipilih…"
+              ) : (
+                "Loading wind for selected time…"
+              )
+            ) : wind.error ? (
+              <span>
+                {!wind.error.startsWith("Wind unavailable for this time") &&
+                  (bm
+                    ? "Angin tidak tersedia untuk masa ini: "
+                    : "Wind unavailable for this time: ")}
+                <ServerMessage message={wind.error} />
+              </span>
+            ) : (
+              field && (
+                <>
+                  <strong>
+                    {field.source === "demo"
+                      ? bm
+                        ? "ANGIN DEMO SINTETIK"
+                        : "SYNTHETIC DEMO WIND"
+                      : bm
+                        ? "Angin model pada 10 m"
+                        : "Modelled wind at 10 m"}
+                  </strong>
+                  <span>
+                    {formatMYT(field.validAt, lang)} MYT ·{" "}
+                    {field.kind === "historical-forecast"
+                      ? bm
+                        ? "Ramalan berarkib"
+                        : "Archived forecast"
+                      : field.model}
+                  </span>
+                  <span>
+                    {bm
+                      ? "Animasi dibesarkan untuk kejelasan (6000×)"
+                      : "Animation exaggerated for visibility (6000×)"}
+                  </span>
+                </>
+              )
+            )}
           </div>
           {field && (
             <div
@@ -310,7 +340,7 @@ export function WindControls({ wind }: { wind: WindController }) {
           )}
           {field && (
             <p className="wind-resolution">
-              {field.heightM} m · {field.resolution}
+              {field.heightM} m · <ServerMessage message={field.resolution} />
             </p>
           )}
           {field && (
@@ -343,7 +373,7 @@ export function WindControls({ wind }: { wind: WindController }) {
               </strong>
               <span>
                 {reading
-                  ? `${reading.speedKmh.toFixed(1)} km/h · ${reading.directionFromDegrees === null ? (bm ? "Tenang" : "Calm") : `${bm ? "DARI" : "FROM"} ${reading.compass} ${reading.directionFromDegrees.toFixed(0)}°`}`
+                  ? `${reading.speedKmh.toFixed(1)} ${bm ? "km/j" : "km/h"} · ${reading.directionFromDegrees === null ? (bm ? "Tenang" : "Calm") : `${bm ? "DARI" : "FROM"} ${reading.compass} ${reading.directionFromDegrees.toFixed(0)}°`}`
                   : bm
                     ? "Tiada data angin di sini"
                     : "No wind data here"}
@@ -356,7 +386,7 @@ export function WindControls({ wind }: { wind: WindController }) {
                   : bm
                     ? "Anggaran model berinterpolasi"
                     : "Interpolated model estimate"}{" "}
-                · {field.heightM} m · {formatMYT(field.validAt)} MYT
+                · {field.heightM} m · {formatMYT(field.validAt, lang)} MYT
               </small>
             </div>
           )}
@@ -364,12 +394,12 @@ export function WindControls({ wind }: { wind: WindController }) {
             <details className="wind-provenance">
               <summary>{bm ? "Sumber & resolusi angin" : "Wind source & resolution"}</summary>
               <p>
-                {field.model} · {field.heightM} m · {field.resolution}
+                {field.model} · {field.heightM} m · <ServerMessage message={field.resolution} />
               </p>
               <p>
-                {bm ? "Diperoleh" : "Retrieved"}: {formatMYT(field.fetchedAt)} MYT.{" "}
+                {bm ? "Diperoleh" : "Retrieved"}: {formatMYT(field.fetchedAt, lang)} MYT.{" "}
                 {bm
-                  ? "Interpelasi tidak memberikan ketepatan peringkat jalan."
+                  ? "Interpolasi tidak memberikan ketepatan peringkat jalan."
                   : "Interpolation does not establish street-level accuracy."}
               </p>
             </details>

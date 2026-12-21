@@ -4,7 +4,7 @@ The application uses OpenNext to run its existing Next.js App Router pages and A
 
 ## Local commands
 
-Use Node.js 22 or newer and the npm lockfile. The locally tested Node version is 24.11.1.
+Use Node.js 22.19 or newer, which Wrangler 4.176.0 requires, and the npm lockfile. The locally tested Node version is 24.11.1.
 
 ```sh
 npm ci
@@ -29,7 +29,7 @@ The server loads licensed boundaries through the Worker's `ASSETS` binding. Node
 
 WAQI requests use `redirect: "manual"` and reject non-success responses without following redirects. The tested Worker runtime rejects `redirect: "error"` before sending a request, despite the broader Fetch API documentation listing that value. A regression test preserves fixed-host, no-redirect credential handling with the supported mode.
 
-Build and deploy from a clean checkout without `.env` or mode-specific `.env.*` files. OpenNext 1.20.13 embeds those files into its generated server environment module, including development/test files. The Cloudflare scripts reject such source files and refuse generated environment modules containing values. Keep private files in the original development workspace; do not move or delete them to bypass the guard. Provider credentials belong only in Cloudflare runtime Secrets. `.env.example` and `.dev.vars` are allowed because they are not embedded by that adapter step.
+Build and deploy from a clean checkout without `.env` or mode-specific `.env.*` files. OpenNext 1.21.2 embeds those files into its generated server environment module, including development/test files. The Cloudflare scripts reject such source files and refuse generated environment modules containing values. Keep private files in the original development workspace; do not move or delete them to bypass the guard. Provider credentials belong only in Cloudflare runtime Secrets. `.env.example` and `.dev.vars` are allowed because they are not embedded by that adapter step.
 
 OpenNext warns that native Windows support is incomplete; use Cloudflare's Linux build environment for deployment. `npm run dev:demo`, `npm run build` and `npm run start:demo` remain available for the existing Node.js workflow. A restricted local runner may need `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and `WRANGLER_LOG_PATH` directed to writable, ignored workspace directories; do not reset system permissions to run preview.
 
@@ -47,11 +47,11 @@ Connect only `cydbear8844-lair/jerebu-my` to Cloudflare Workers & Pages. Do not 
 | Build runtime | Node.js 24, selected by `.node-version` |
 | Runtime mode | Committed `DATA_MODE=live`; runtime token required |
 
-The adapter and Wrangler are pinned to 1.20.13 and 4.153.0. Next.js stays at 16.4.2. The configuration uses Node.js compatibility, static assets and a self-reference binding. It enables no storage, scheduler, image service or paid add-on. Hosting remains subject to the account's plan and limits; no paid upgrade is authorised implicitly.
+The adapter and Wrangler are pinned to 1.21.2 and 4.176.0. Next.js is at 16.5.3. The configuration uses Node.js compatibility, static assets and a self-reference binding. It enables no storage, scheduler, image service or paid add-on. Hosting remains subject to the account's plan and limits; no paid upgrade is authorised implicitly.
 
 `/_next/static/*` receives immutable caching because those filenames are content-addressed. API responses keep their existing no-store policy. Geometry, support images, notices and fonts remain static assets. No persistent live history or new provider feed is introduced. Demo previews retain the demo indicator; live pages identify WAQI's US-EPA-based AQI separately from Malaysian IPU. A failed live feed never becomes demo data.
 
-The scoped `@node-minify/core` override uses patched `glob` 10.5.0 for [CVE-2025-64756](https://github.com/advisories/GHSA-5j98-mcp5-4vw2). It avoids downgrading the adapter or changing unrelated dependency versions. Recheck this override when upgrading that build dependency.
+The earlier `@node-minify/core` override, which forced patched `glob` 10.5.0 for [CVE-2025-64756](https://github.com/advisories/GHSA-5j98-mcp5-4vw2), was removed with adapter 1.21.2: that release uses `@node-minify/core` 10.5.0, which no longer depends on `glob`.
 
 ## Verification and rollback
 

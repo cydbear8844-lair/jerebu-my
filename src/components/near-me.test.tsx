@@ -1,5 +1,13 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  renderHook,
+  waitFor,
+  render,
+  screen,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { Snapshot } from "@/lib/types";
@@ -201,6 +209,29 @@ describe("Near Me location intent", () => {
     expect(screen.getByText(/Kebenaran lokasi ditolak/)).toBeInTheDocument();
     expect(screen.queryByText(/Location permission denied/)).not.toBeInTheDocument();
   });
+  it.each(["while locating", "after a result"])(
+    "returns focus to the Near me button when dismissed %s",
+    async (moment) => {
+      function Harness() {
+        const controller = useNearMe(snapshot);
+        return (
+          <>
+            <NearMeButton controller={controller} />
+            <NearMeCard controller={controller} />
+          </>
+        );
+      }
+      render(<Harness />);
+      fireEvent.click(screen.getByRole("button", { name: "Near me" }));
+      if (moment === "after a result")
+        act(() => callbacks[0].error({ code: 1 } as GeolocationPositionError));
+      const dismiss = screen.getByRole("button", { name: "Dismiss location result" });
+      dismiss.focus();
+      fireEvent.click(dismiss);
+      expect(screen.queryByRole("button", { name: "Dismiss location result" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Near me" })).toHaveFocus();
+    },
+  );
   it("ignores boundary responses after unmount", async () => {
     let resolve!: (value: unknown) => void;
     vi.stubGlobal(

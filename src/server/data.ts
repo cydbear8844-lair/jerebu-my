@@ -79,7 +79,7 @@ export function getSnapshot(asOf?: string, mode = process.env.DATA_MODE): Snapsh
   return {
     mode: "demo",
     status: "available",
-    message: "DEMO DATA — NOT CURRENT READINGS",
+    message: "DEMO DATA: NOT CURRENT READINGS",
     asOf: selectedTime,
     sourceId: DEMO_SOURCE,
     indexScale: "MY_IPU",

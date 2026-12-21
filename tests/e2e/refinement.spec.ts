@@ -240,7 +240,7 @@ test("timeline commits snapshot data and time together, keyboard, drag, speeds a
   for (const region of expected.summaries)
     await expect(
       page.locator(`.region-row[href='/region/${region.regionId}'] .row-value`),
-    ).toHaveText(String(region.value ?? "—"));
+    ).toHaveText(String(region.value ?? "No data"));
   expect(
     expected.observations.every(
       (o: { observedAt: string; fetchedAt: string }) =>

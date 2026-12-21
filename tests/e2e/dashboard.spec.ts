@@ -32,10 +32,10 @@ test("national WebGL map, 16 regions, hover without requests, geographic selecti
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("MALAYSIA AIR QUALITY");
-  await expect(page.locator(".data-banner")).toContainText("DEMO DATA — NOT CURRENT READINGS");
+  await expect(page.locator(".data-banner")).toContainText("DEMO DATA: NOT CURRENT READINGS");
   await expect(page.locator(".region-list > a")).toHaveCount(16);
   await expect(page.locator(".region-list a[href='/region/kelantan']")).toContainText("Stale");
-  await expect(page.locator(".region-list a[href='/region/perlis']")).toContainText("Missing");
+  await expect(page.locator(".region-list a[href='/region/perlis']")).toContainText("No data");
   await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
   await expect(page.locator("canvas.maplibregl-canvas")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sabah & Sarawak", exact: true })).toBeVisible();
@@ -90,14 +90,14 @@ for (const region of regions) {
     await expect(page.getByRole("button", { name: "Stations 2", exact: true })).toBeVisible();
     await expect(page.locator(".data-banner")).toContainText("DEMO DATA");
     if (region === "perlis") {
-      await expect(page.locator(".regional-metric .reading")).toContainText("—");
+      await expect(page.locator(".regional-metric .reading")).toHaveText("No data");
       await expect(page.locator(".regional-metric")).toContainText(
         "No fresh eligible observations",
       );
       await page.screenshot({ path: `${evidence}/perlis-no-data.png`, fullPage: true });
     }
     if (region === "kelantan")
-      await expect(page.locator(".regional-metric .reading")).toContainText("—");
+      await expect(page.locator(".regional-metric .reading")).toHaveText("No data");
     if (region === "sarawak") {
       await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
       await page.screenshot({ path: `${evidence}/sarawak-desktop.png`, fullPage: true });
@@ -132,6 +132,8 @@ test("search and sorting, station navigation, history ranges, null gaps and cust
   await page.getByLabel("Sort stations", { exact: true }).selectOption("value");
   await page.locator(".station-table-panel tbody a").click();
   await expect(page).toHaveURL("/station/demo-selangor-b");
+  // The region panel closes with its own chart, so wait until only the station's is left.
+  await expect(page.locator(".history-chart")).toHaveCount(1);
   await expect(page.locator(".history-chart")).toBeVisible();
   await expect(page.locator(".history-chart")).toHaveAttribute(
     "data-station-id",
@@ -188,7 +190,7 @@ test("persistent saved locations, BM/EN dictionaries and accessible share fallba
   );
   await expect(page.locator(".regional-metric .reading")).toContainText("IPU");
   await page.goto("/about");
-  await expect(page.locator(".data-banner")).toContainText("DEMO DATA — NOT CURRENT READINGS");
+  await expect(page.locator(".data-banner")).toContainText("DEMO DATA: NOT CURRENT READINGS");
 });
 
 test("mobile territory sheet focus, navigation, map/list and responsive layout", async ({

@@ -32,7 +32,7 @@ export function LiveDataStatus({ snapshot }: { snapshot: Snapshot }) {
       <div>
         <strong>{indexDefinition(snapshot.indexScale).label}</strong>
         <p>
-          {lang === "en" ? "Retrieved" : "Diperoleh"}: {formatMYT(snapshot.asOf)} MYT
+          {lang === "en" ? "Retrieved" : "Diperoleh"}: {formatMYT(snapshot.asOf, lang)} MYT
         </p>
         <p>
           {lang === "en"

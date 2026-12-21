@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { LocateFixed, X } from "lucide-react";
 import type { FeatureCollection, Geometry } from "geojson";
@@ -247,7 +248,14 @@ export function NearMeCard({ controller }: { controller: NearMeController }) {
       <button
         className="near-me-dismiss"
         aria-label={text("Dismiss location result")}
-        onClick={controller.dismiss}
+        onClick={(event) => {
+          // The card goes first, so a button disabled while locating can take focus again.
+          flushSync(controller.dismiss);
+          // A keyboard press has detail 0 and scrolls to the focused button; a tap stays at the map.
+          document
+            .querySelector<HTMLElement>(".near-me-button")
+            ?.focus({ preventScroll: event.detail > 0 });
+        }}
       >
         <X size={16} />
       </button>
@@ -283,7 +291,8 @@ export function NearMeCard({ controller }: { controller: NearMeController }) {
               {indexDefinition(result.observation.indexScale).label}
             </p>
             <p className="near-me-meta">
-              {text("Fresh at selected time")} · {formatMYT(result.observation.observedAt)} MYT
+              {text("Fresh at selected time")} · {formatMYT(result.observation.observedAt, lang)}{" "}
+              MYT
             </p>
             <p>
               {state.demo ? text("Fictional demo station and reading. ") : ""}
@@ -408,7 +417,7 @@ export function NearMeMapEffects({ controller }: { controller: NearMeController 
           ? Math.max(cardRect.height, (detailsRect?.height ?? 0) + 64) +
             Math.max(0, mapRect.bottom - cardRect.bottom) +
             24
-          : 60;
+          : 120; // Clears the row of zoom buttons on phones, marker included.
         map.fitBounds(
           [
             [
@@ -427,16 +436,16 @@ export function NearMeMapEffects({ controller }: { controller: NearMeController 
             maxZoom: 12,
             padding: narrow
               ? {
-                  top: 150,
+                  top: 110,
                   bottom: Math.min(occupiedHeight, container.clientHeight * 0.55 || occupiedHeight),
                   left: 45,
                   right: 45,
                 }
               : {
                   top: 110,
-                  bottom: 175,
+                  bottom: 80,
                   left: 80,
-                  right: Math.min(occupiedWidth, container.clientWidth * 0.5),
+                  right: Math.min(occupiedWidth, container.clientWidth - 200),
                 },
             absolutePadding: true,
           },

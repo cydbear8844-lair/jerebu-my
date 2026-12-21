@@ -1,7 +1,7 @@
 .wind-toolbar {
   background: var(--surface-panel);
   border-bottom: 1px solid var(--border-muted);
-  padding: 12px 20px;
+  padding: 6px 20px;
   position: relative;
   z-index: 8;
 }
@@ -15,6 +15,17 @@
 .map-column:has(.wind-toolbar) .map-stage {
   flex: none;
   height: 560px;
+}
+@media (min-width: 701px) {
+  /* The rest of the first screen takes about 480px, so the map and its legend both fit. */
+  .overview-page:not(.region-is-open) .map-column:has(.wind-toolbar) .map-stage {
+    height: clamp(400px, calc(100dvh - 480px), 640px);
+  }
+  /* The map column sets the row height; the region list scrolls inside it. */
+  .overview-page:not(.region-is-open) .region-rail {
+    height: 0;
+    min-height: 100%;
+  }
 }
 .wind-control-row {
   display: flex;
@@ -212,8 +223,11 @@
   .map-column:has(.wind-toolbar) .map-stage {
     height: 480px;
   }
+  .overview-page:not(.region-is-open) .map-column:has(.wind-toolbar) .map-stage {
+    height: auto;
+  }
   .wind-toolbar {
-    padding: 12px;
+    padding: 8px 12px;
   }
   .wind-control-row {
     gap: 8px;

@@ -204,7 +204,7 @@ describe("regional aggregation and replay", () => {
     ).toMatchObject({ value: null, status: "stale" }));
   it("formats explicit Malaysia day boundaries", () =>
     expect(
-      formatMYT("2026-09-20T16:00:00Z", {
+      formatMYT("2026-09-20T16:00:00Z", "en", {
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
@@ -213,4 +213,9 @@ describe("regional aggregation and replay", () => {
         hourCycle: "h23",
       }),
     ).toContain("21/09/2026, 00:00"));
+  it("writes month names in the chosen language", () => {
+    expect(formatMYT("2026-03-05T01:30:00Z")).toBe("05 Mar 2026, 09:30");
+    expect(formatMYT("2026-03-05T01:30:00Z", "bm")).toBe("05 Mac 2026, 09:30");
+    expect(formatMYT("2026-12-05T16:30:00Z", "bm")).toBe("06 Dis 2026, 00:30");
+  });
 });

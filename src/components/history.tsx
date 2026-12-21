@@ -16,6 +16,7 @@ import type { HistoryPoint, Station } from "@/lib/types";
 import { formatMYT } from "@/lib/domain";
 import { Category } from "./reading";
 import { usePreferences } from "./preferences";
+import { ServerMessage } from "./server-message";
 import { DEMO_START } from "@/lib/demo-time";
 import { CurrentObservationsNote } from "./live-data-status";
 
@@ -174,11 +175,7 @@ export function History({
             const from = Date.parse(`${customStart}:00+08:00`),
               to = Date.parse(`${customEnd}:00+08:00`);
             if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) {
-              setError(
-                lang === "en"
-                  ? "Start must be before end. Enter valid Malaysian times."
-                  : "Masa mula mesti sebelum masa tamat.",
-              );
+              setError("Start must be before end. Enter valid Malaysian times.");
               return;
             }
             setError("");
@@ -216,7 +213,7 @@ export function History({
           {t("source")}: {history?.sourceId ?? "demo-mys-ipu"} · MY IPU · {t("hourly")}
         </span>
         <span>
-          {formatMYT(queryStart)} — {formatMYT(queryEnd)} MYT
+          {formatMYT(queryStart, lang)} – {formatMYT(queryEnd, lang)} MYT
         </span>
       </div>
       <p className="source-caption history-time-basis">{t("historyTimeBasis")}</p>
@@ -228,7 +225,9 @@ export function History({
         </div>
       ) : error ? (
         <div className="chart-state" role="alert">
-          <p>{error}</p>
+          <p>
+            <ServerMessage message={error} />
+          </p>
           <button
             className="button"
             onClick={() => {
@@ -245,7 +244,7 @@ export function History({
         <div className="history-data-table table-scroll">
           <table>
             <caption className="sr-only">
-              {t("simulated")} — {stations.find((s) => s.id === stationId)?.name}
+              {t("simulated")}: {stations.find((s) => s.id === stationId)?.name}
             </caption>
             <thead>
               <tr>
@@ -257,8 +256,8 @@ export function History({
             <tbody>
               {points.map((point) => (
                 <tr key={point.observedAt}>
-                  <td>{formatMYT(point.observedAt)}</td>
-                  <td>{point.value ?? "—"}</td>
+                  <td>{formatMYT(point.observedAt, lang)}</td>
+                  <td>{point.value ?? t("noData")}</td>
                   <td>
                     <Category value={point.value} />
                   </td>
@@ -297,6 +296,7 @@ export function History({
                 tickFormatter={(value: string) =>
                   formatMYT(
                     value,
+                    lang,
                     range === "24h"
                       ? { hour: "2-digit", minute: "2-digit" }
                       : { month: "short", day: "numeric" },
@@ -317,7 +317,7 @@ export function History({
                   fontSize: 12,
                   color: "#EDF4F2",
                 }}
-                labelFormatter={(label) => `${formatMYT(String(label))} MYT`}
+                labelFormatter={(label) => `${formatMYT(String(label), lang)} MYT`}
                 formatter={(value) => [value, "IPU (demo)"]}
               />
               <Line
@@ -341,7 +341,8 @@ export function History({
         </p>
         {!loading && peak && (
           <span>
-            {t("periodPeak")}: <strong>{peak.value} IPU</strong> · {formatMYT(peak.observedAt)}
+            {t("periodPeak")}: <strong>{peak.value} IPU</strong> ·{" "}
+            {formatMYT(peak.observedAt, lang)}
           </span>
         )}
       </div>

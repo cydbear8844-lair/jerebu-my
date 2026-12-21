@@ -64,7 +64,7 @@ for (const viewport of [
     const map = await page.locator("canvas.maplibregl-canvas").elementHandle();
     const layers = page.getByRole("combobox", { name: "Map layers", exact: true });
     const values = page.locator(".map-label-layer small");
-    await expect(values).toHaveCount(13);
+    await expect(values).toHaveCount(16);
     const airValues = await values.allTextContents();
     const airMethodology = await page.locator(".legend-methodology").innerText();
     await page.locator(".map-stage").screenshot({ path: info.outputPath("air.png") });
@@ -73,7 +73,7 @@ for (const viewport of [
     await expect(canvas(page)).toHaveAttribute("data-valid-at", latest);
     await flow(page);
     expect((await pixels(page)).nonempty).toBeGreaterThan(100);
-    await expect(values).toHaveCount(13);
+    await expect(values).toHaveCount(16);
     expect(await values.allTextContents()).toEqual(airValues);
     await expect(page.locator(".map-legend")).toBeVisible();
     await expect(page.locator(".wind-legend")).toBeVisible();
@@ -92,7 +92,7 @@ for (const viewport of [
 
     await layers.selectOption("air");
     await expect(canvas(page)).toHaveCount(0);
-    await expect(values).toHaveCount(13);
+    await expect(values).toHaveCount(16);
     expect(await values.allTextContents()).toEqual(airValues);
     expect(
       await page

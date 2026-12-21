@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Language } from "./i18n";
 import type { Observation, RegionSummary, Station } from "./types";
 
 export const timestampSchema = z.iso.datetime({ offset: true });
@@ -13,7 +14,7 @@ export const CATEGORIES = [
     labelBm: "Sangat Tidak Sihat",
     color: "#E16C67",
   },
-  { id: "hazardous", label: "Hazardous", labelBm: "Berbahaya", color: "#D88DA8" },
+  { id: "hazardous", label: "Hazardous", labelBm: "Berbahaya", color: "#FF6FB5" },
 ] as const;
 
 export const WAQI_CATEGORIES = [
@@ -26,8 +27,8 @@ export const WAQI_CATEGORIES = [
     color: "#E89751",
   },
   { ...CATEGORIES[2], color: "#E16C67" },
-  { ...CATEGORIES[3], color: "#D88DA8" },
-  { ...CATEGORIES[4], color: "#C995A8" },
+  { ...CATEGORIES[3], color: "#BB92F3" },
+  CATEGORIES[4],
 ] as const;
 
 export function indexDefinition(scale: string) {
@@ -51,7 +52,7 @@ export function indexDefinition(scale: string) {
     };
   return {
     label: "Unknown index",
-    unit: "—",
+    unit: "",
     categories: [],
     limits: [],
     thresholds: [],
@@ -65,14 +66,20 @@ export function categoryFor(value: unknown, scale = "MY_IPU") {
   return definition.categories[definition.limits.findIndex((limit) => value <= limit)] ?? null;
 }
 
-export function formatMYT(timestamp: string, options?: Intl.DateTimeFormatOptions): string {
-  if (!timestampSchema.safeParse(timestamp).success) return "Invalid timestamp";
-  return new Intl.DateTimeFormat("en-GB", {
+export function formatMYT(
+  timestamp: string,
+  lang: Language = "en",
+  options?: Intl.DateTimeFormatOptions,
+): string {
+  if (!timestampSchema.safeParse(timestamp).success)
+    return lang === "bm" ? "Cap masa tidak sah" : "Invalid timestamp";
+  return new Intl.DateTimeFormat(lang === "bm" ? "ms-MY" : "en-GB", {
     day: "2-digit",
     month: "short",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    hourCycle: "h23",
     ...options,
     timeZone: "Asia/Kuala_Lumpur",
   }).format(new Date(timestamp));

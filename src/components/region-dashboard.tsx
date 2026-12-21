@@ -6,6 +6,7 @@ import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import type { Region, Snapshot } from "@/lib/types";
 import { formatMYT, indexDefinition } from "@/lib/domain";
 import { usePreferences } from "./preferences";
+import { ServerMessage } from "./server-message";
 import { Reading, Category } from "./reading";
 import { StationTable } from "./station-table";
 import { History } from "./history";
@@ -40,7 +41,7 @@ export function RegionDashboard({
           <p>
             {snapshot.sourceId || t("noLive")} <span> / </span> {index.label} <span> / </span>{" "}
             {t(snapshot.mode === "demo" ? "snapshot" : "sourceSnapshot")}:{" "}
-            {formatMYT(snapshot.asOf)}
+            {formatMYT(snapshot.asOf, lang)}
           </p>
         </div>
         <LocationActions id={region.id} />
@@ -59,7 +60,7 @@ export function RegionDashboard({
       </nav>
       {snapshot.status !== "available" && (
         <p className="notice" role="status">
-          {snapshot.message}
+          <ServerMessage message={snapshot.message} />
         </p>
       )}
       {tab === "overviewTab" && (
@@ -86,9 +87,13 @@ export function RegionDashboard({
               <div className="metric-pair">
                 <div>
                   <span>{t("range")}</span>
-                  <strong>
-                    {summary?.min ?? "—"} <small>—</small> {summary?.max ?? "—"}
-                  </strong>
+                  {summary?.min == null || summary.max == null ? (
+                    <strong className="no-data">{t("noData")}</strong>
+                  ) : (
+                    <strong>
+                      {summary.min} <small>–</small> {summary.max}
+                    </strong>
+                  )}
                 </div>
                 <div>
                   <span>{t("coverage")}</span>
@@ -103,13 +108,13 @@ export function RegionDashboard({
                   <dt>{t("observation")}</dt>
                   <dd>
                     {summary?.contributorObservedAt
-                      ? formatMYT(summary.contributorObservedAt)
-                      : "—"}
+                      ? formatMYT(summary.contributorObservedAt, lang)
+                      : t("noData")}
                   </dd>
                 </div>
                 <div>
                   <dt>{t("source")}</dt>
-                  <dd>{snapshot.sourceId || "—"}</dd>
+                  <dd>{snapshot.sourceId || t("noData")}</dd>
                 </div>
               </dl>
               <p className="method-note">
@@ -151,13 +156,15 @@ export function RegionDashboard({
               <dt>{t("indexScale")}</dt>
               <dd>
                 {snapshot.mode === "demo"
-                  ? "Malaysian IPU category definitions (synthetic values)"
-                  : `${index.label} · provider-reported, unvalidated`}
+                  ? lang === "bm"
+                    ? "Takrifan kategori IPU Malaysia (nilai sintetik)"
+                    : "Malaysian IPU category definitions (synthetic values)"
+                  : `${index.label} · ${lang === "bm" ? "laporan pembekal, belum disahkan" : "provider-reported, unvalidated"}`}
               </dd>
             </div>
             <div>
               <dt>{t(snapshot.mode === "demo" ? "snapshot" : "sourceSnapshot")}</dt>
-              <dd>{formatMYT(snapshot.asOf)} MYT</dd>
+              <dd>{formatMYT(snapshot.asOf, lang)} MYT</dd>
             </div>
             <div>
               <dt>{t("coverage")}</dt>

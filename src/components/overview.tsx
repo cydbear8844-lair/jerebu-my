@@ -9,6 +9,7 @@ import { REGIONS, getRegion } from "@/lib/regions";
 import { categoryFor, formatMYT, observationStatus, indexDefinition } from "@/lib/domain";
 import type { Snapshot } from "@/lib/types";
 import { usePreferences } from "./preferences";
+import { ServerMessage } from "./server-message";
 import { Category, Reading } from "./reading";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 import { WorkspaceSnapshot } from "./workspace-snapshot";
@@ -21,8 +22,17 @@ import { WindControls, useWind } from "./wind/controls";
 
 const MalaysiaMap = dynamic(() => import("./malaysia-map").then((m) => m.MalaysiaMap), {
   ssr: false,
-  loading: () => <div className="map-shell map-loading">Loading map…</div>,
+  loading: () => <MapLoading />,
 });
+
+function MapLoading() {
+  const { t } = usePreferences();
+  return (
+    <div className="map-shell map-loading" role="status">
+      {t("loadingMap")}
+    </div>
+  );
+}
 
 export function Overview({
   initial,
@@ -54,6 +64,10 @@ export function Overview({
   const previewId = selected ?? hovered;
   const previewRegion = previewId ? getRegion(previewId) : null;
   const previewSummary = snapshot.summaries.find((s) => s.regionId === previewId);
+  const regionName = (id?: string) => {
+    const region = getRegion(id ?? "");
+    return region && (lang === "bm" ? region.nameBm : region.name);
+  };
   const highest = [...snapshot.summaries]
     .filter((s) => s.value !== null)
     .sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0];
@@ -64,6 +78,16 @@ export function Overview({
       `${r.name} ${r.nameBm}`.toLowerCase().includes(search.toLowerCase()) &&
       (!savedOnly || saved.includes(r.id)),
   );
+
+  function stationCount(sample: number) {
+    const band = categoryFor(sample, snapshot.indexScale)?.id;
+    const count = snapshot.observations.filter(
+      (o) =>
+        observationStatus(o, snapshot.asOf) === "fresh" &&
+        categoryFor(o.value, snapshot.indexScale)?.id === band,
+    ).length;
+    return `${count} ${t(count === 1 ? "stationCountOne" : "stationCountOther")}`;
+  }
 
   function selectRegion(id: string, event?: React.MouseEvent) {
     if (window.matchMedia("(max-width: 700px)").matches) {
@@ -120,8 +144,8 @@ export function Overview({
           <dt>{t("observation")}</dt>
           <dd>
             {previewSummary?.contributorObservedAt
-              ? formatMYT(previewSummary.contributorObservedAt)
-              : "—"}
+              ? formatMYT(previewSummary.contributorObservedAt, lang)
+              : t("noData")}
           </dd>
         </div>
       </dl>
@@ -147,9 +171,6 @@ export function Overview({
       >
         <section className="overview-heading">
           <div>
-            <div className="heading-kicker">
-              JEREBU / MY <span>01 — 16</span>
-            </div>
             {regionId ? <h2>{t("title")}</h2> : <h1>{t("title")}</h1>}
             <p>{t("subtitle")}</p>
           </div>
@@ -165,13 +186,13 @@ export function Overview({
                   ? t("historical")
                   : t("snapshot")}
             </span>
-            <strong>{formatMYT(snapshot.asOf)} MYT</strong>
+            <strong>{formatMYT(snapshot.asOf, lang)} MYT</strong>
             {snapshot.mode === "demo" && <small>{t("demoClock")}</small>}
           </div>
         </section>
         {snapshot.status !== "available" && (
           <div className="notice" role="status">
-            {snapshot.message} <Link href="/about">{t("sources")}</Link>
+            <ServerMessage message={snapshot.message} /> <Link href="/about">{t("sources")}</Link>
           </div>
         )}
         <div className="national-strip">
@@ -186,19 +207,24 @@ export function Overview({
             <span>{t("highest")}</span>
             <div className="highest-summary-body">
               <strong style={{ color: categoryFor(highest?.value, snapshot.indexScale)?.color }}>
-                {highest?.value ?? "—"}
-                <small> {index.unit}</small>
+                {highest?.value == null ? (
+                  <span className="no-data">{t("noData")}</span>
+                ) : (
+                  <>
+                    {highest.value}
+                    <small> {index.unit}</small>
+                  </>
+                )}
               </strong>
               <div>
                 <Category value={highest?.value ?? null} scale={snapshot.indexScale} />
-                <span>{getRegion(highest?.regionId ?? "")?.name ?? t("unavailable")}</span>
+                {highest && <span>{regionName(highest.regionId)}</span>}
               </div>
             </div>
             <span>
-              {highest?.contributor?.name} ·{" "}
               {highest?.contributorObservedAt
-                ? `${formatMYT(highest.contributorObservedAt)} MYT`
-                : "—"}
+                ? `${highest.contributor?.name} · ${formatMYT(highest.contributorObservedAt, lang)} MYT`
+                : t("noEligible")}
             </span>
           </div>
           <div>
@@ -244,7 +270,7 @@ export function Overview({
                 className="icon-button"
                 onClick={() => setSavedOnly(!savedOnly)}
                 aria-pressed={savedOnly}
-                aria-label={savedOnly ? t("all") : t("saved")}
+                aria-label={t("savedOnly")}
               >
                 <Bookmark size={16} fill={savedOnly ? "currentColor" : "none"} />
               </button>
@@ -260,7 +286,7 @@ export function Overview({
             </div>
             <div className="rail-column-label">
               <span>{t("state")} / W.P.</span>
-              <span>{index.unit}</span>
+              <span>{index.unit || t("index")}</span>
             </div>
             <div className="region-list">
               {regions.map((region) => {
@@ -287,26 +313,25 @@ export function Overview({
                     <span className="region-row-name">
                       {lang === "bm" ? region.nameBm : region.name}
                       {region.kind === "federal_territory" && <small>W.P.</small>}
-                      {!summary?.freshCount && (
-                        <small className="region-status">
-                          {summary?.status === "stale"
-                            ? t("stale")
-                            : summary?.status === "invalid"
-                              ? t("invalid")
-                              : snapshot.mode === "demo"
-                                ? t("missing")
-                                : t("unavailable")}
-                        </small>
-                      )}
+                      {!summary?.freshCount &&
+                        (summary?.status === "stale" || summary?.status === "invalid") && (
+                          <small className="region-status">{t(summary.status)}</small>
+                        )}
                     </span>
                     <span className="row-value" style={{ color: category?.color ?? "#A4B7B7" }}>
-                      {summary?.value ?? "—"}
+                      {summary?.value ?? t("noData")}
                     </span>
                     <ArrowUpRight size={13} aria-hidden="true" />
                   </Link>
                 );
               })}
-              {regions.length === 0 && <p className="rail-empty">{t("noRegions")}</p>}
+              {regions.length === 0 && (
+                <p className="rail-empty">
+                  {savedOnly && !REGIONS.some((r) => saved.includes(r.id))
+                    ? t("noSavedRegions")
+                    : t("noRegions")}
+                </p>
+              )}
             </div>
             <div className="rail-foot">
               <SlidersHorizontal size={13} />
@@ -337,50 +362,32 @@ export function Overview({
                   );
                 }}
               />
-              {!regionId && (
-                <div className="map-intro">
-                  <span className="section-label">{t("choose")}</span>
-                  <p>{t("explore")}</p>
-                </div>
-              )}
               <NearMeCard controller={location} />
               {previewId && !regionId && (
                 <aside className="map-preview" aria-label={t("preview")}>
                   {preview}
                 </aside>
               )}
-              <div className="map-legend" hidden={wind.preferences.mode === "wind"}>
-                <h3>
-                  {snapshot.indexScale === "MY_IPU" ? t("legend") : index.label}{" "}
-                  <span>
-                    {index.unit} · {t("reporting")}
-                  </span>
-                </h3>
-                <div className="legend-categories">
-                  {index.samples.map((value, band) => (
-                    <div key={value}>
-                      <Category value={value} scale={snapshot.indexScale} compact />
-                      <small>
-                        {index.thresholds[band]}{" "}
-                        <b>
-                          {" "}
-                          stations ·{" "}
-                          {
-                            snapshot.observations.filter(
-                              (o) =>
-                                observationStatus(o, snapshot.asOf) === "fresh" &&
-                                categoryFor(o.value, snapshot.indexScale)?.id ===
-                                  categoryFor(value, snapshot.indexScale)?.id,
-                            ).length
-                          }
-                        </b>
-                      </small>
-                    </div>
-                  ))}
-                  <div>
-                    <Category value={null} compact />
-                    <small>—</small>
+            </div>
+            <div className="map-legend" hidden={wind.preferences.mode === "wind"}>
+              <h3>
+                {snapshot.indexScale === "MY_IPU" ? t("legend") : index.label}{" "}
+                <span>
+                  {index.unit || t("index")} · {t("reporting")}
+                </span>
+              </h3>
+              <div className="legend-categories">
+                {index.samples.map((value, band) => (
+                  <div key={value}>
+                    <Category value={value} scale={snapshot.indexScale} compact />
+                    <small>
+                      {index.thresholds[band]} · <b>{stationCount(value)}</b>
+                    </small>
                   </div>
+                ))}
+                <div>
+                  <Category value={null} compact />
+                  <small>{t("noData")}</small>
                 </div>
               </div>
             </div>
@@ -423,7 +430,7 @@ export function Overview({
             }}
           >
             <DialogTitle className="sr-only">
-              {t("preview")} — {previewRegion?.name}
+              {t("preview")}: {regionName(previewRegion?.id)}
             </DialogTitle>
             <DialogDescription className="sr-only">{t("legendNote")}</DialogDescription>
             {preview}
