@@ -1,20 +1,15 @@
 import { z } from "zod";
 import type { Language } from "./i18n";
-import type { Observation, RegionSummary, Station } from "./types";
+import type { Observation, RegionSummary, Snapshot, Station } from "./types";
 
 export const timestampSchema = z.iso.datetime({ offset: true });
 export const DEMO_FRESHNESS_MS = 2 * 60 * 60 * 1000;
 export const CATEGORIES = [
-  { id: "good", label: "Good", labelBm: "Baik", color: "#75C987" },
-  { id: "moderate", label: "Moderate", labelBm: "Sederhana", color: "#E7C95A" },
-  { id: "unhealthy", label: "Unhealthy", labelBm: "Tidak Sihat", color: "#E89751" },
-  {
-    id: "very-unhealthy",
-    label: "Very unhealthy",
-    labelBm: "Sangat Tidak Sihat",
-    color: "#E16C67",
-  },
-  { id: "hazardous", label: "Hazardous", labelBm: "Berbahaya", color: "#FF6FB5" },
+  { id: "good", label: "Good", labelBm: "Baik" },
+  { id: "moderate", label: "Moderate", labelBm: "Sederhana" },
+  { id: "unhealthy", label: "Unhealthy", labelBm: "Tidak Sihat" },
+  { id: "very-unhealthy", label: "Very unhealthy", labelBm: "Sangat Tidak Sihat" },
+  { id: "hazardous", label: "Hazardous", labelBm: "Berbahaya" },
 ] as const;
 
 export const WAQI_CATEGORIES = [
@@ -24,10 +19,9 @@ export const WAQI_CATEGORIES = [
     id: "sensitive",
     label: "Unhealthy for sensitive groups",
     labelBm: "Tidak sihat untuk kumpulan sensitif",
-    color: "#E89751",
   },
-  { ...CATEGORIES[2], color: "#E16C67" },
-  { ...CATEGORIES[3], color: "#BB92F3" },
+  CATEGORIES[2],
+  CATEGORIES[3],
   CATEGORIES[4],
 ] as const;
 
@@ -104,12 +98,25 @@ export function observationStatus(obs: Observation | undefined, asOf: string): s
   return age <= DEMO_FRESHNESS_MS ? "fresh" : "stale";
 }
 
+/** A list that is cut short does not show that a station has left, only that it is not shown. */
+export function stationListIncomplete({ status, coverage }: Snapshot) {
+  if (status !== "available") return true;
+  return Boolean(coverage && (coverage.limited || coverage.omitted > 0 || coverage.failed > 0));
+}
+
 export type SeriesSelection = { sourceId: string; indexScale: string; observationKind: string };
 export const DEMO_SELECTION: SeriesSelection = {
   sourceId: "demo-mys-ipu",
   indexScale: "MY_IPU",
   observationKind: "demo",
 };
+export function selectionFor(snapshot: Snapshot): SeriesSelection {
+  return {
+    sourceId: snapshot.sourceId,
+    indexScale: snapshot.indexScale,
+    observationKind: snapshot.mode === "demo" ? "demo" : "observed",
+  };
+}
 
 export function latestObservations(
   observations: Observation[],

@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { FeatureCollection, Geometry } from "geojson";
-import { categoryFor, indexDefinition } from "@/lib/domain";
+import { indexDefinition } from "@/lib/domain";
+import { fill } from "@/lib/i18n";
 import { landRows } from "@/lib/land-rows";
+import { levelFor, levelWord } from "@/lib/levels";
+import { nationalPadding, PENINSULA } from "@/lib/map-panel";
 import { geometryBounds } from "@/lib/nearest-station";
 import { REGIONS } from "@/lib/regions";
 import type { RegionSummary } from "@/lib/types";
@@ -17,14 +20,14 @@ const intersects = (a: Box, b: Box) =>
   a.y < b.y + b.height + 6 &&
   a.y + a.height + 6 > b.y;
 
-// Matches .map-preview in ui-refinement.css.
-const PREVIEW = { left: 22, right: 76, width: 270 };
-
 // Below this many pixels per degree the peninsula is too small to carry its own names. They line
 // up at sea instead, north to south, so that the leaders fan out without crossing.
 const COMPACT_SCALE = 42;
+// A name can be pressed on about this height, or up to halfway to the next name.
+const PRESS_HEIGHT = 33;
 const MARGIN = 10;
 const WEST_COLUMN = ["perlis", "kedah", "pulau-pinang", "perak", "selangor"];
+const COAST_COLUMN = ["selangor", "kuala-lumpur", "putrajaya", "negeri-sembilan", "melaka"];
 const EAST_COLUMN = ["kelantan", "terengganu", "pahang", "negeri-sembilan", "melaka", "johor"];
 
 type Point = { x: number; y: number };
@@ -46,6 +49,51 @@ const onLine = (box: Box, from: Point, to: Point) => {
   );
 };
 
+/** After this a press no longer holds the names. */
+const LONGEST_PRESS_MS = 1000;
+
+/** How far a press above or below a name still belongs to it, and not to something beside it. */
+function pressReach(name: Box, names: Box[], tools: Box[], map: { y: number; height: number }) {
+  // The browser widens an area to whole screen pixels, so two of them have to meet on one, or the
+  // later name takes a strip from the earlier.
+  const onPixel = (y: number) =>
+    Math.round((y + map.y) * devicePixelRatio - 0.01) / devicePixelRatio - map.y;
+  const free = (above: boolean) => {
+    const distances = (other: Box) => [
+      Math.max(0, other.x - name.x - name.width, name.x - other.x - other.width),
+      above ? name.y - other.y - other.height : other.y - name.y - name.height,
+    ];
+    const ahead = (other: Box) =>
+      above ? other.y < name.y : other.y + other.height > name.y + name.height;
+    const nearName = Math.min(
+      ...names.filter(ahead).map((other) => {
+        const [across, gap] = distances(other);
+        // Up to where the other name is just as near.
+        return across >= gap ? across : (across ** 2 + gap ** 2) / (2 * gap);
+      }),
+    );
+    const nearTool = Math.min(
+      above ? name.y : map.height - name.y - name.height,
+      ...tools.filter(ahead).flatMap((tool) => {
+        const [across, gap] = distances(tool);
+        return across > 0 ? [] : gap;
+      }),
+    );
+    if (nearName >= nearTool) return Math.max(0, nearTool);
+    const bottom = name.y + name.height;
+    return Math.max(
+      0,
+      above ? name.y - onPixel(name.y - nearName) : onPixel(bottom + nearName) - bottom,
+    );
+  };
+  const above = free(true);
+  const below = free(false);
+  const wanted = Math.max(0, PRESS_HEIGHT - name.height);
+  // Half on each side, and what one side has no room for goes to the other.
+  const down = Math.min(below, wanted - Math.min(above, wanted / 2));
+  return { above: Math.min(above, wanted - down), below: down };
+}
+
 /** Kuala Lumpur and Putrajaya are enclaves, so a leader or callout may cross Selangor. */
 const enclosing = (id: string) => (id === "kuala-lumpur" || id === "putrajaya" ? "selangor" : id);
 
@@ -58,6 +106,11 @@ export function MapRegionLabels({
   onHover,
   onSelect,
   showValues = true,
+  hiddenIds,
+  card,
+  marked,
+  arriving,
+  delays,
 }: {
   activeId: string;
   regionId?: string;
@@ -65,12 +118,22 @@ export function MapRegionLabels({
   geography: FeatureCollection<Geometry, { regionId: string }>;
   indexScale?: string;
   onHover?: (id: string | null) => void;
-  onSelect?: (id: string) => void;
+  onSelect?: (id: string, byKeyboard: boolean) => void;
   showValues?: boolean;
+  /** Regions whose names do not show now. They keep their places, so that no other name moves. */
+  hiddenIds?: Set<string>;
+  /** Lies over the name of the active region, and takes no part in placing the names. */
+  card?: ReactNode;
+  /** The visitor's region, which the opening of the map has ended at. */
+  marked?: { regionId: string; guess: boolean };
+  /** While the map opens: the names are still to come, or come with their regions. */
+  arriving?: "waiting" | "coming";
+  delays?: Record<string, number>;
 }) {
   const { map, isLoaded } = useMap();
   const { lang, t } = usePreferences();
   const root = useRef<HTMLDivElement>(null);
+  const markedId = marked?.regionId;
   const land = useMemo(
     () => ({
       bounds: new Map(
@@ -80,9 +143,73 @@ export function MapRegionLabels({
     }),
     [geography],
   );
+  // The names and the card lie over the map, which would not notice a wheel or a drag on them.
+  useEffect(() => {
+    const layer = root.current;
+    if (!map || !layer) return;
+    const pass = (event: MouseEvent) => {
+      const Kind = event instanceof WheelEvent ? WheelEvent : MouseEvent;
+      event.stopPropagation();
+      if (!map.getCanvasContainer().dispatchEvent(new Kind(event.type, event)))
+        event.preventDefault();
+    };
+    const kinds = ["wheel", "mousedown", "mouseup"] as const;
+    for (const kind of kinds) layer.addEventListener(kind, pass, { passive: false });
+    return () => {
+      for (const kind of kinds) layer.removeEventListener(kind, pass);
+    };
+  }, [map]);
+  const pressed = useRef(false);
+  const placeAgain = useRef(() => {});
+  // The browser gives a click only to what was pressed and let go. A name that moves away from
+  // below the finger in between, on a map that moves or has just stopped, would lose it.
+  useEffect(() => {
+    if (!map || !isLoaded) return;
+    const container = map.getContainer();
+    const area = container.closest<HTMLElement>(".map-stage") ?? container;
+    let timer = 0;
+    const release = () => {
+      window.clearTimeout(timer);
+      if (!pressed.current) return;
+      pressed.current = false;
+      placeAgain.current();
+    };
+    const press = () => {
+      window.clearTimeout(timer);
+      pressed.current = true;
+      timer = window.setTimeout(release, LONGEST_PRESS_MS);
+    };
+    const dragged = (event: { originalEvent?: Event }) => event.originalEvent && release();
+    area.addEventListener("pointerdown", press, true);
+    window.addEventListener("click", release, true);
+    map.on("movestart", dragged);
+    return () => {
+      release();
+      area.removeEventListener("pointerdown", press, true);
+      window.removeEventListener("click", release, true);
+      map.off("movestart", dragged);
+    };
+  }, [map, isLoaded]);
   useEffect(() => {
     if (!map || !isLoaded || !root.current) return;
     let frame = 0;
+    type Spot = { point: Point; box: Box; leader: boolean };
+    /** The names that have a place now, each with the middle of its region. */
+    let shown: { el: HTMLElement; line: SVGLineElement; centre: [number, number]; spot: Spot }[] =
+      [];
+    /** The names that had to go first for all of them to find a place. */
+    let lead: string[] = [];
+    let nextSearch = 0;
+    let peninsulaZoom: number | undefined;
+    /** Kept until the map changes size, because the names are placed again during a move. */
+    function zoomOfPeninsula(container: HTMLElement) {
+      peninsulaZoom ??=
+        map!.cameraForBounds(PENINSULA, {
+          padding: nationalPadding(container),
+          absolutePadding: true,
+        })?.zoom ?? 0;
+      return peninsulaZoom;
+    }
     function regionAt(x: number, y: number) {
       const { lng, lat } = map!.unproject([x, y]);
       return land.at(lng, lat, map!.getZoom());
@@ -117,15 +244,80 @@ export function MapRegionLabels({
       }
       return crossed.size;
     }
-    function place() {
-      if (!map || !root.current) return;
+    /**
+     * The card grows from a corner of the plate and slides along the edge of the map if it has to.
+     * It takes the corner where it hides the least: nothing of the tools, then little land, and of
+     * its own region as little as it can.
+     */
+    function openCard(plate: Box | undefined, tools: Box[]) {
+      const card = root.current!.querySelector<HTMLElement>(".peek-card");
+      if (!card?.offsetWidth || !plate) return;
+      const { clientWidth, clientHeight } = map!.getContainer();
+      const { offsetWidth: width, offsetHeight: height } = card;
+      // The plate has a rim, which goes under the card too.
+      const [left, top] = [plate.x - 5, plate.y - 5];
+      const [right, bottom] = [plate.x + plate.width + 5, plate.y + plate.height + 5];
+      const within = (at: number, room: number) => Math.max(4, Math.min(at, room - 4));
+      const places = [left, right - width].flatMap((x) =>
+        [top, bottom - height].map((y) => {
+          const box = {
+            x: within(x, clientWidth - width),
+            y: within(y, clientHeight - height),
+            width,
+            height,
+          };
+          let cost = tools.filter((tool) => intersects(box, tool)).length * 1000;
+          for (let dx = 8; dx < width; dx += 16)
+            for (let dy = 8; dy < height; dy += 16) {
+              const region = regionAt(box.x + dx, box.y + dy);
+              cost += region === activeId ? 3 : region ? 1 : 0;
+            }
+          return { box, cost };
+        }),
+      );
+      const { box } = places.reduce((best, item) => (item.cost < best.cost ? item : best));
+      // Counted from inside the border of the plate.
+      card.style.left = `${box.x - plate.x - 1}px`;
+      card.style.top = `${box.y - plate.y - 1}px`;
+    }
+    /** Puts a name and its line where the region is now. The two stay as far apart as they were. */
+    function put({ el, line, spot }: (typeof shown)[number], point: Point) {
+      const [dx, dy] = [point.x - spot.point.x, point.y - spot.point.y];
+      const end = leaderEnd(spot.point, spot.box);
+      el.style.transform = `translate(${spot.box.x + dx}px, ${spot.box.y + dy}px)`;
+      line.setAttribute("x1", String(point.x));
+      line.setAttribute("y1", String(point.y));
+      line.setAttribute("x2", String(end.x + dx));
+      line.setAttribute("y2", String(end.y + dy));
+    }
+    /**
+     * On each frame of a move the names go along with their regions. New places take a slow phone
+     * longer than a frame, so they get a sixth of the time, without the search that makes room for
+     * every name. That one waits until the map stands still.
+     */
+    function follow() {
+      if (!map || !root.current || pressed.current) return;
+      if (performance.now() >= nextSearch) place(true);
+      else shown.forEach((name) => put(name, map.project(name.centre)));
+    }
+    function place(moving = false) {
+      if (!map || !root.current || pressed.current) return;
+      const start = performance.now();
       const container = map.getContainer();
       const width = container.clientWidth;
       const height = container.clientHeight;
-      root.current.dataset.detail = String(map.getZoom() >= 6.3);
       const compact =
         !regionId && map.project([101, 4]).x - map.project([100, 4]).x < COMPACT_SCALE;
+      // A phone has room for the states' values once the map is closer than the peninsula view would
+      // be on it.
+      const middle = map.project([102.1, 4]);
+      const inPeninsula =
+        !regionId && middle.x > 0 && middle.x < width && middle.y > 0 && middle.y < height;
+      const names = inPeninsula && width <= 480 && map.getZoom() < zoomOfPeninsula(container) + 0.5;
+      // These change the size of the names, so they come before anything is measured.
       root.current.dataset.compact = String(compact);
+      root.current.dataset.names = String(names);
+      root.current.dataset.part = String(!regionId && map.project([109.5, 1.5]).x > width);
       const containerRect = container.getBoundingClientRect();
       const boxOf = (element: HTMLElement): Box => {
         const rect = element.getBoundingClientRect();
@@ -140,9 +332,8 @@ export function MapRegionLabels({
         [...(container.closest(scope)?.querySelectorAll<HTMLElement>(selector) ?? [])]
           .filter((element) => getComputedStyle(element).display !== "none")
           .map(boxOf);
-      const controls = boxesOf(".map-stage", ".map-controls,.map-views");
+      const controls = boxesOf(".map-stage", ".map-controls,.map-views,.map-tools,.map-panel");
       const markers = boxesOf(".map-stage", ".station-marker,.near-me-station");
-      type Spot = { point: Point; box: Box; leader: boolean };
       const labels = REGIONS.flatMap((region) => {
         const el = root.current!.querySelector<HTMLElement>(`[data-label-id="${region.id}"]`);
         if (!el) return [];
@@ -220,22 +411,22 @@ export function MapRegionLabels({
         const putrajaya = columns.get("putrajaya");
         const after = putrajaya ? putrajaya.x + putrajaya.width + 10 : 0;
         stack(sized(["kuala-lumpur"]), below, (l) => Math.max(l.point.x + 14, after));
-        // A phone zoomed to the peninsula has no room beside it, but there the states can carry their
-        // own names. The two smallest share the strait below them.
+        // A phone zoomed to the peninsula has no room beside it, but there most states can carry their
+        // own names. The five that share the west coast line up along it, north to south.
         if (east + widest > width - MARGIN) {
           columns.clear();
-          for (const melaka of sized(["melaka"])) {
-            const floor = Math.min(
-              height - 28,
-              ...controls.filter(({ y }) => y > melaka.point.y).map(({ y }) => y - 7),
-            );
-            const strait = Math.min(melaka.point.y + 26, floor - melaka.h);
-            stack([melaka], strait, (l) => l.point.x - l.w / 2);
-            stack(
-              sized(["negeri-sembilan"]),
-              strait,
-              (l) => melaka.point.x - melaka.w / 2 - 8 - l.w,
-            );
+          const coast = sized(COAST_COLUMN);
+          const floor = Math.min(
+            height - 28,
+            ...controls.filter(({ y }) => y > south).map(({ y }) => y - 7),
+          );
+          const middle = map.project([101, land.bounds.get("putrajaya")![1]]).y;
+          let y = Math.min(floor - tall(coast), middle - tall(coast) / 2);
+          for (const label of coast) {
+            let shore = label.point.x;
+            for (const level of [y, y + label.h / 2, y + label.h])
+              for (let x = 0; x < shore; x += 4) if (regionAt(x, level)) shore = x;
+            y = stack([label], y, () => shore - 10 - label.w);
           }
         }
       }
@@ -252,11 +443,12 @@ export function MapRegionLabels({
           ![...spots.values()].some(
             (other) => other.leader && onLine(box, other.point, leaderEnd(other.point, other.box)),
           );
+        const turn = (id: string) => (first.includes(id) ? first.indexOf(id) : first.length);
         // Territories first, worst reading leading, then labels that fit inside their region,
         // then the smallest regions, which have the fewest places to go.
         const order = [...labels].sort(
           (a, b) =>
-            Number(first.includes(b.region.id)) - Number(first.includes(a.region.id)) ||
+            turn(a.region.id) - turn(b.region.id) ||
             Number(columns.has(b.region.id) && b.federal) -
               Number(columns.has(a.region.id) && a.federal) ||
             Number(columns.has(b.region.id)) - Number(columns.has(a.region.id)) ||
@@ -390,139 +582,193 @@ export function MapRegionLabels({
         return { spots, occupied };
       }
       // Hovering must not shuffle the other labels, so the active one leads only if it was left out.
-      let result = arrange();
-      let lead: string[] = [];
-      if (!regionId) {
-        // Every name in view should show, so one that was left out gets first pick.
+      if (!moving) lead = [];
+      let result = arrange(lead);
+      if (!moving && !regionId) {
+        // Every name in view should show, so those left out go to the front and all are placed again.
+        // One that gets its place can push out another, so a small peninsula can need many turns.
         const missing = ({ spots }: typeof result) =>
           labels.flatMap(({ region, inView }) =>
             !inView || spots.has(region.id) ? [] : region.id,
           );
-        let first: string[] = [];
-        let left = missing(result);
-        for (let attempt = 0; attempt < 3 && missing(result).length; attempt++) {
-          const added = left.filter((id) => !first.includes(id));
-          if (!added.length) break;
-          first = [...first, ...added];
+        const tried = new Set<string>();
+        let first = missing(result);
+        for (let turns = compact ? 24 : 6; turns && missing(result).length; turns--) {
+          if (tried.has(first.join())) break;
+          tried.add(first.join());
           const next = arrange(first);
-          left = missing(next);
+          const left = missing(next);
           if (left.length < missing(result).length) {
             result = next;
             lead = first;
           }
+          first = [...left, ...first.filter((id) => !left.includes(id))];
         }
       }
       const hovered = labels.find(({ region }) => region.id === activeId);
       if (hovered?.inView && !result.spots.has(hovered.region.id))
         result = arrange([hovered.region.id, ...lead]);
       const { spots, occupied } = result;
-      for (const { id } of REGIONS) {
-        const el = root.current.querySelector<HTMLElement>(`[data-label-id="${id}"]`);
+      const credit = boxesOf(".map-shell", ".map-credit");
+      openCard(spots.get(activeId)?.box, [...controls, ...credit]);
+      const tools = [...controls, ...markers, ...credit];
+      const elements = new Map(
+        [...root.current.querySelectorAll<HTMLElement>("[data-label-id]")].map((element) => [
+          element.dataset.labelId!,
+          element,
+        ]),
+      );
+      // Their exact sizes, because the ones above are rounded and the areas meet halfway.
+      const plates = new Map(
+        [...spots].map(([id, { box }]) => {
+          const { width: w, height: h } = elements.get(id)!.getBoundingClientRect();
+          return [id, { ...box, width: w, height: h }];
+        }),
+      );
+      shown = [];
+      for (const { id, center } of REGIONS) {
+        const el = elements.get(id);
         const line = root.current.querySelector<SVGLineElement>(`[data-leader-id="${id}"]`);
         const spot = spots.get(id);
         if (el) {
           el.style.visibility = spot ? "visible" : "hidden";
-          if (spot) el.style.transform = `translate(${spot.box.x}px, ${spot.box.y}px)`;
+          if (spot) {
+            const { above, below } = pressReach(plates.get(id)!, [...plates.values()], tools, {
+              y: containerRect.y,
+              height,
+            });
+            el.style.setProperty("--above", `${above}px`);
+            el.style.setProperty("--below", `${below}px`);
+          }
         }
         if (!line) continue;
         line.style.visibility = spot?.leader ? "visible" : "hidden";
-        if (!spot) continue;
-        const end = leaderEnd(spot.point, spot.box);
-        line.setAttribute("x1", String(spot.point.x));
-        line.setAttribute("y1", String(spot.point.y));
-        line.setAttribute("x2", String(end.x));
-        line.setAttribute("y2", String(end.y));
+        if (!el || !spot) continue;
+        const name = { el, line, centre: center, spot };
+        shown.push(name);
+        put(name, spot.point);
       }
-      // The preview opens on whichever side covers less of the region it describes.
-      const stage = container.closest<HTMLElement>(".map-stage");
-      const active = land.bounds.get(activeId);
-      if (stage && active) {
-        const west = map.project([active[0], active[1]]).x;
-        const east = map.project([active[2], active[1]]).x;
-        const covered = (from: number) =>
-          Math.max(0, Math.min(east, from + PREVIEW.width) - Math.max(west, from));
-        const left = covered(PREVIEW.left);
-        const right = covered(width - PREVIEW.right - PREVIEW.width);
-        const westOfCentre = (west + east) / 2 < width / 2;
-        stage.dataset.previewSide =
-          right < left || (right === left && westOfCentre) ? "right" : "left";
-      }
-      const taken = [...occupied, ...boxesOf(".map-shell", ".map-attribution")];
+      const taken = [...occupied, ...credit];
       container.querySelectorAll<HTMLElement>(".sea-label,.geographic-label").forEach((label) => {
         const box = boxOf(label);
-        label.style.visibility = taken.some((other) => intersects(box, other))
-          ? "hidden"
-          : "visible";
+        // The name of the island has no sea to spare beside a small map.
+        const crowded = compact && label.classList.contains("geographic-label");
+        label.style.visibility =
+          crowded || taken.some((other) => intersects(box, other)) ? "hidden" : "visible";
       });
+      const end = performance.now();
+      nextSearch = end + (end - start) * 5;
     }
     const schedule = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(place);
+      frame = requestAnimationFrame(() => place());
     };
+    placeAgain.current = schedule;
     place();
+    // The page can have its new size before the map does, so the map says when to forget the zoom.
+    const resize = () => {
+      peninsulaZoom = undefined;
+      schedule();
+    };
     // Station markers mount after this effect, so place once more when they are there.
     schedule();
-    map.on("move", schedule);
-    map.on("resize", schedule);
+    // At once, in the frame that the map draws. One frame later the next move would put it off again,
+    // until the map stands still. After that the station marks have their new places too.
+    map.on("move", follow);
+    map.on("moveend", schedule);
+    map.on("resize", resize);
+    // The size of a name is known only once its font has arrived. Safari does not always send the
+    // event, but it keeps the promise.
+    document.fonts?.addEventListener("loadingdone", schedule);
+    let active = true;
+    void document.fonts?.ready.then(() => active && schedule());
+    // The tools on the map change size with the language, near me and the wind.
+    const resized = new ResizeObserver(schedule);
+    // A panel comes and goes beside the map, and slides in.
+    const panels = new MutationObserver(schedule);
+    const stage = map.getContainer().closest(".map-stage");
+    if (stage) {
+      panels.observe(stage, { childList: true });
+      stage.addEventListener("animationend", schedule);
+      stage.querySelectorAll(".map-tools").forEach((tools) => resized.observe(tools));
+    }
     return () => {
+      active = false;
+      placeAgain.current = () => {};
+      resized.disconnect();
+      panels.disconnect();
+      stage?.removeEventListener("animationend", schedule);
       cancelAnimationFrame(frame);
-      map.off("move", schedule);
-      map.off("resize", schedule);
+      map.off("move", follow);
+      map.off("moveend", schedule);
+      map.off("resize", resize);
+      document.fonts?.removeEventListener("loadingdone", schedule);
     };
-  }, [map, isLoaded, activeId, regionId, summaries, showValues, land, lang]);
+  }, [map, isLoaded, activeId, markedId, regionId, summaries, showValues, land, lang]);
   const { unit } = indexDefinition(indexScale);
+  const delay = (id: string) =>
+    arriving && ({ "--delay": `${delays?.[id] ?? 0}ms` } as CSSProperties);
   return (
-    <div ref={root} className="map-label-layer" role="group" aria-label={t("mapLabels")}>
+    <div
+      ref={root}
+      className="map-label-layer"
+      role="group"
+      aria-label={t("mapLabels")}
+      data-arriving={arriving}
+    >
       <svg className="territory-leaders" aria-hidden="true">
-        <defs>
-          <marker id="leader-anchor" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5">
-            <circle cx="2.5" cy="2.5" r="2" />
-          </marker>
-        </defs>
         {REGIONS.map((r) => (
-          <line key={r.id} data-leader-id={r.id} markerStart="url(#leader-anchor)" />
+          <line
+            key={r.id}
+            data-testid="map-leader"
+            data-leader-id={r.id}
+            data-faded={hiddenIds?.has(r.id) || undefined}
+            style={delay(r.id)}
+          />
         ))}
       </svg>
       {REGIONS.filter((r) => !regionId || r.id === regionId).map((r) => {
         const federal = r.kind === "federal_territory";
         const name = lang === "bm" ? r.nameBm : r.name;
+        const guessed = r.id === markedId && marked?.guess;
+        const spoken = guessed ? fill(t("nearGuess"), { place: name }) : name;
         const value = summaries.find((s) => s.regionId === r.id)?.value ?? null;
-        const category = showValues ? categoryFor(value, indexScale) : null;
+        const level = levelFor(value, indexScale);
+        const word = levelWord(level, indexScale, lang);
         return (
           <button
             key={r.id}
             data-label-id={r.id}
-            className={`${federal ? "territory-callout" : "map-region-label"} map-label-${r.id} ${r.id === activeId ? "label-selected" : ""}`}
+            data-faded={hiddenIds?.has(r.id) || undefined}
+            data-marked={r.id === markedId || undefined}
+            className={`${federal ? "territory-callout" : "map-region-label"} ${r.id === activeId ? "label-selected" : ""}`}
+            // A name that opens nothing lets the press through to the map, which shows the wind there.
+            style={{ ...delay(r.id), pointerEvents: onSelect ? undefined : "none" }}
             onMouseEnter={() => onHover?.(r.id)}
             onMouseLeave={() => onHover?.(null)}
             onFocus={() => onHover?.(r.id)}
             onBlur={() => onHover?.(null)}
-            onClick={() => onSelect?.(r.id)}
+            onClick={(event) => onSelect?.(r.id, event.detail === 0)}
             aria-label={
-              category
-                ? `${name}, ${value} ${unit}, ${lang === "bm" ? category.labelBm : category.label}`
-                : showValues
-                  ? `${name}, ${t("noData")}`
-                  : name
+              !showValues
+                ? spoken
+                : value === null
+                  ? `${spoken}, ${word}`
+                  : `${spoken}, ${value} ${unit}, ${word}`
             }
             tabIndex={-1}
           >
-            {federal && (
-              <span
-                className="anchor-point"
-                style={{ background: category?.color ?? "#A4B7B7" }}
-                aria-hidden="true"
-              />
+            {guessed && (
+              <span className="label-guess">{fill(t("nearGuess"), { place: "" }).trim()}</span>
+            )}
+            {federal && showValues && (
+              <span className="anchor-point" data-level={level} aria-hidden="true" />
             )}
             {name}
             {showValues && (
-              <small
-                className={value === null ? "no-data" : undefined}
-                style={{ color: category?.color }}
-              >
-                {value ?? t("noData")}
-              </small>
+              <small className={value === null ? "no-data" : undefined}>{value ?? word}</small>
             )}
+            {r.id === activeId && card}
           </button>
         );
       })}

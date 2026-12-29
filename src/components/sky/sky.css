@@ -1,0 +1,503 @@
+.sky-stage {
+  --land-h: clamp(190px, 32svh, 320px);
+  --tile-overlap: 20px;
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  min-height: calc(100svh - var(--bottom-h));
+  /* The sky runs up behind the top bar. */
+  margin-top: calc(var(--bar-h) * -1);
+  /* The hills are too dark for text, so nothing is laid over them. */
+  padding: calc(var(--bar-h) + clamp(8px, 2.5svh, 40px)) 0 calc(var(--land-h) + 24px);
+  color: var(--ink);
+  font-size: 1rem;
+}
+@media (max-width: 1023.98px) {
+  /* Leaves the top of the first tile in view, so that people know to scroll. */
+  .sky-stage-peek {
+    --land-h: clamp(100px, 16svh, 220px);
+    min-height: min(
+      100svh - var(--bottom-h) - env(safe-area-inset-bottom) - 52px + var(--tile-overlap),
+      46rem
+    );
+  }
+}
+.sky-copy {
+  padding-inline: max(var(--gutter), env(safe-area-inset-left), calc((100% - 90rem) / 2))
+    max(var(--gutter), env(safe-area-inset-right), calc((100% - 90rem) / 2));
+}
+.sky-copy :is(a, button, .reading-place, .sky-title):focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.sky-scene,
+.sky-picture {
+  position: absolute;
+  inset: 0;
+}
+.sky-scene {
+  z-index: -1;
+}
+.sky-picture {
+  overflow: hidden;
+  background: linear-gradient(var(--sky-top), var(--sky-low) 78%);
+}
+.sky-land {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: var(--land-h);
+}
+.sky-far {
+  fill: var(--far);
+}
+.sky-mid {
+  fill: var(--mid);
+}
+.sky-near {
+  fill: var(--near);
+}
+.sky-disc {
+  position: absolute;
+  right: 11%;
+  bottom: calc(var(--land-h) * 0.72);
+  width: calc(var(--land-h) * 0.28);
+  height: calc(var(--land-h) * 0.28);
+  border-radius: 50%;
+  background: var(--disc);
+}
+/* Soft patches of two widths that never line up, over a thin even band, so that hills come and go. */
+.sky-haze {
+  --patch:
+    var(--veil) 20%, color-mix(in srgb, var(--veil) 78%, transparent) 48%,
+    color-mix(in srgb, var(--veil) 24%, transparent) 78%, transparent;
+  --band: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--veil) 34%, transparent),
+    transparent
+  );
+  position: absolute;
+  /* Twice as wide as the sky, so that no end shows while it wanders. */
+  inset-inline: -50%;
+  height: calc(var(--land-h) * 0.65);
+}
+.sky-haze-high {
+  bottom: calc(var(--land-h) * 0.41);
+  background:
+    radial-gradient(44% 50% at 50% 50%, var(--patch)) calc(var(--land-h) * 0.4) 0 /
+      calc(var(--land-h) * 2.7) 100%,
+    radial-gradient(34% 38% at 50% 60%, var(--patch)) calc(var(--land-h) * 1.9) 0 /
+      calc(var(--land-h) * 3.9) 100%,
+    var(--band);
+}
+.sky-haze-low {
+  bottom: calc(var(--land-h) * 0.09);
+  background:
+    radial-gradient(46% 50% at 50% 50%, var(--patch)) calc(var(--land-h) * 1.5) 0 /
+      calc(var(--land-h) * 3.3) 100%,
+    radial-gradient(36% 40% at 50% 42%, var(--patch)) 0 0 / calc(var(--land-h) * 2.1) 100%,
+    var(--band);
+}
+
+/* Worse air: thicker haze, then fewer hills. */
+.sky-picture[data-level="none"] :is(.sky-disc, .sky-haze),
+.sky-picture[data-level="good"] .sky-haze,
+.sky-picture[data-level="very-unhealthy"] .sky-far,
+.sky-picture[data-level="hazardous"] :is(.sky-far, .sky-mid) {
+  display: none;
+}
+.sky-picture[data-level="moderate"] .sky-haze {
+  opacity: 0.6;
+}
+.sky-picture[data-level="sensitive"] .sky-haze {
+  opacity: 0.75;
+}
+.sky-picture[data-level="unhealthy"] .sky-haze {
+  opacity: 0.82;
+}
+
+.sky-picture[data-arriving] {
+  animation: sky-fade-in 0.9s ease both;
+}
+.sky-picture[data-arriving] .sky-disc {
+  animation: sky-disc-settle 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+/* The haze starts in the middle of its way, where it is fastest. The two rows go against each other. */
+.sky-scene[data-alive] {
+  --sink: sky-disc-sink 30s ease-in-out 0.9s infinite alternate;
+}
+.sky-scene[data-alive] .sky-haze {
+  animation: sky-haze-wander 28s ease-in-out -14s infinite alternate;
+}
+.sky-scene[data-alive] .sky-haze-low {
+  animation: sky-haze-wander 38s ease-in-out -19s infinite alternate-reverse;
+}
+.sky-scene[data-alive] .sky-disc {
+  animation: var(--sink);
+}
+.sky-scene[data-alive] .sky-picture[data-arriving] .sky-disc {
+  animation:
+    sky-disc-settle 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both,
+    var(--sink);
+}
+/* A sky that arrives while everything is paused has its disc in place. */
+html[data-motion="still"] .sky-scene[data-alive] .sky-disc.sky-disc {
+  animation: var(--sink);
+}
+.sky-scene[data-away] :is(.sky-haze, .sky-disc),
+html[data-motion="still"] .sky-scene[data-alive] :is(.sky-haze, .sky-disc.sky-disc) {
+  animation-play-state: paused;
+}
+@keyframes sky-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sky-disc-settle {
+  from {
+    transform: translateY(-28px);
+  }
+}
+@keyframes sky-disc-sink {
+  to {
+    transform: translateY(max(6px, var(--land-h) * 0.05));
+  }
+}
+@keyframes sky-haze-wander {
+  from {
+    transform: translateX(calc(-60px - 5vw));
+  }
+  to {
+    transform: translateX(calc(60px + 5vw));
+  }
+}
+
+.sky-title,
+.reading-level {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  overflow-wrap: break-word;
+}
+/* The share of the width keeps the longest single word whole when the text is enlarged. */
+.sky-title,
+.reading-level[data-long] {
+  font-size: min(clamp(2rem, 1.5rem + 2vw, 3rem), 16.5cqi);
+}
+.sky-title {
+  max-width: 16em;
+  margin-top: 0.3em;
+}
+.sky-text {
+  max-width: 34em;
+  margin-top: 0.8em;
+  font-size: 1.125rem;
+  line-height: 1.45;
+}
+.sky-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 1.25rem;
+}
+/* Only groups its controls, which are laid out as part of what is around it. */
+.sky-retry {
+  display: contents;
+}
+.sky-progress {
+  flex-basis: 100%;
+  min-height: 1.5em;
+}
+.sky-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  min-height: 48px;
+  padding: 8px 20px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.sky-button:hover {
+  background: var(--page);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sky-link:active {
+  transform: translateY(1px);
+}
+.sky-button svg {
+  width: 1.25em;
+  height: 1.25em;
+  stroke-width: 2;
+}
+.sky-button[aria-disabled="true"] {
+  background: var(--page);
+  text-decoration: none;
+  cursor: progress;
+}
+.sky-problem {
+  max-width: 34rem;
+  line-height: 1.45;
+}
+.sky-problem [role="status"]:not(:empty) {
+  margin-top: 0.5rem;
+}
+/* It lies on the hills, beside the controls of the places where a page has them. */
+.sky-motion {
+  position: absolute;
+  bottom: calc(var(--tile-overlap) + 8px);
+  left: max(var(--gutter), env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+}
+.sky-motion:hover {
+  background: var(--page);
+}
+/* Two colours, because one of them always stands out from the hills. */
+.sky-motion:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--tile);
+}
+.sky-motion svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.25;
+}
+.sky-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-size: 1rem;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sky-link:hover {
+  text-decoration-thickness: 3px;
+}
+
+.reading-block {
+  container: reading / inline-size;
+  max-width: 34rem;
+}
+/* One row of links, each of which may break into two lines of its own. */
+.reading-links {
+  display: flex;
+  gap: 0 20px;
+}
+.reading-links .sky-link {
+  min-width: 44px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+@container reading (max-width: 14rem) {
+  .reading-links {
+    flex-wrap: wrap;
+  }
+}
+.reading-demo {
+  width: fit-content;
+  margin-bottom: 0.75rem;
+  padding: 4px 12px;
+  background: var(--tile);
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.reading-place {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45em;
+  min-height: 1.45em;
+  font-family: inherit;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.reading-place svg {
+  width: 1.45em;
+  height: 1.45em;
+}
+/* The real lines, the example that can take their place, and the room it needs share one cell. */
+.reading-above,
+.reading-below {
+  display: grid;
+}
+.reading-above > *,
+.reading-below > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.reading-above > * {
+  align-self: end;
+}
+/* Out of sight, but still the heading of the page. */
+.reading-real[data-behind] .reading-place {
+  visibility: visible;
+  opacity: 0;
+}
+.reading-room {
+  visibility: hidden;
+}
+/* What keeps an example honest is not in small print. */
+:is(.reading-example, .reading-room) .reading-place {
+  font-weight: 600;
+}
+/* No line with only the unit on it. */
+.reading-below > :not(.reading-real) {
+  text-wrap: balance;
+}
+.reading-room > div {
+  display: grid;
+}
+.reading-room > div > * {
+  grid-area: 1 / 1;
+}
+[data-room]::before {
+  content: attr(data-room);
+}
+/* As wide as the face and its gap. */
+.reading-room .reading-level {
+  padding-left: 1.16em;
+}
+.reading-level {
+  display: flex;
+  align-items: center;
+  gap: 0.24em;
+  margin-top: 0.15em;
+  font-size: min(clamp(2.75rem, 2rem + 3vw, 4.25rem), 16.5cqi);
+}
+/* Only in an example, where the room for it is kept on every page with a reading. */
+.reading-level[data-long="most"] {
+  font-size: min(clamp(1.5rem, 1rem + 2vw, 3rem), 16.5cqi);
+}
+.reading-face {
+  width: 0.92em;
+  height: 0.92em;
+  stroke-width: 1.9;
+}
+.reading-value {
+  margin-top: 0.4rem;
+  font-size: 1.125rem;
+  line-height: 1.2;
+}
+.reading-value strong {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 2.25rem;
+  font-weight: 700;
+}
+.reading-advice {
+  margin-top: 1rem;
+  font-size: 1.1875rem;
+  line-height: 1.42;
+}
+.reading-origin {
+  margin-top: 0.5rem;
+  line-height: 1.45;
+}
+.reading-source {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* The label and the sources run on as one line of text; each source is a full-size target. */
+.reading-credit > span {
+  margin-right: 8px;
+}
+.reading-credit ul {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reading-credit li {
+  display: inline-block;
+  max-width: 100%;
+  margin-right: 16px;
+}
+.reading-credit a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reading-credit a:hover {
+  text-decoration-thickness: 2px;
+}
+.reading-credit a:active {
+  transform: translateY(1px);
+}
+
+.level-scale {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  margin-top: 0.75rem;
+}
+.level-step {
+  height: 10px;
+  background: var(--level);
+  border-radius: 3px;
+}
+/* As wide as the scale, so that moving it by a share of its own width reaches the value. */
+.level-marker {
+  position: absolute;
+  inset: -5px 0;
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 0.8s cubic-bezier(0.3, 1.3, 0.5, 1);
+  animation: level-marker-slide 0.8s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+.level-marker::before {
+  content: "";
+  position: absolute;
+  left: -8px;
+  width: 16px;
+  height: 100%;
+  background: var(--page);
+  border: 3px solid var(--ink);
+  border-radius: 6px;
+}
+@keyframes level-marker-slide {
+  from {
+    transform: translateX(0);
+  }
+}
+
+@media (min-width: 1024px) {
+  .sky-stage {
+    min-height: 100svh;
+  }
+  .sky-disc {
+    right: auto;
+    left: 38%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sky-picture,
+  .sky-picture *,
+  .level-marker {
+    animation: none !important;
+    transition: none !important;
+  }
+}

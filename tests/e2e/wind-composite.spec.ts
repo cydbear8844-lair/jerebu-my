@@ -1,13 +1,13 @@
-import { test, expect, type Page } from "@playwright/test";
 import { REGIONS } from "../../src/lib/regions";
+import { expect, LATEST, mapCanvas, openMap, test, type Page } from "./helpers";
 
 type ProbeWindow = Window & { windUploads: number; disconnectWind: boolean };
 
 async function field(page: Page, pattern: string) {
-  await page.locator(".wind-settings").evaluate((e) => ((e as HTMLDetailsElement).open = true));
+  await page.getByTitle("Wind settings").click();
   await page.getByRole("combobox", { name: "Demo field", exact: true }).selectOption(pattern);
-  await page.locator(".wind-settings").evaluate((e) => ((e as HTMLDetailsElement).open = false));
-  await expect(page.locator(".wind-source-canvas")).toHaveAttribute(
+  await page.getByTitle("Wind settings").click();
+  await expect(page.getByTestId("wind-canvas")).toHaveAttribute(
     "data-field-id",
     new RegExp(`demo-wind-${pattern}-`),
   );
@@ -20,7 +20,7 @@ async function field(page: Page, pattern: string) {
 }
 
 async function finalPixels(page: Page) {
-  return page.locator("canvas.maplibregl-canvas").evaluateHandle((canvas: HTMLCanvasElement) => {
+  return mapCanvas(page).evaluateHandle((canvas: HTMLCanvasElement) => {
     const target = document.createElement("canvas");
     target.width = canvas.width;
     target.height = canvas.height;
@@ -57,7 +57,7 @@ test("final WebGL image preserves a geographic missing hole and detects a discon
           configurable: true,
           value: function (this: WebGLRenderingContext, ...args: unknown[]) {
             const source = args.find(
-              (v) => v instanceof HTMLCanvasElement && v.classList.contains("wind-source-canvas"),
+              (v) => v instanceof HTMLCanvasElement && v.dataset.testid === "wind-canvas",
             ) as HTMLCanvasElement | undefined;
             if (source) {
               w.windUploads++;
@@ -74,20 +74,15 @@ test("final WebGL image preserves a geographic missing hole and detects a discon
       }
     }
   });
-  await page.goto("/");
-  await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
+  await openMap(page);
   await page.getByRole("combobox", { name: "Map layers", exact: true }).selectOption("wind");
-  await page.locator(".map-stage").scrollIntoViewIfNeeded();
-  await expect(page.locator(".wind-source-canvas")).toHaveAttribute(
-    "data-valid-at",
-    "2026-09-21T04:00:00.000Z",
-  );
-  await page.getByRole("button", { name: "Pause wind animation", exact: true }).click();
+  await expect(page.getByTestId("wind-canvas")).toHaveAttribute("data-valid-at", LATEST);
+  await page.getByRole("button", { name: "Pause movement", exact: true }).click();
   await field(page, "calm");
-  const anchors = await page.locator(".territory-leaders").evaluate(
-    (svg, regions) =>
+  const anchors = await page.getByTestId("map-leader").evaluateAll(
+    (lines, regions) =>
       regions.map((r) => {
-        const line = svg.querySelector(`[data-leader-id="${r.id}"]`)!;
+        const line = lines.find((element) => element.getAttribute("data-leader-id") === r.id)!;
         return {
           lng: r.center[0],
           lat: r.center[1],
@@ -104,7 +99,7 @@ test("final WebGL image preserves a geographic missing hole and detects a discon
     .poll(() => page.evaluate(() => (window as unknown as ProbeWindow).windUploads))
     .toBeGreaterThan(0);
   const holes = await finalPixels(page);
-  const canvasSize = await page.locator("canvas.maplibregl-canvas").boundingBox();
+  const canvasSize = await mapCanvas(page).boundingBox();
   const [a, b] = anchors;
   const mercatorY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
   const project = (lng: number, lat: number) => ({
@@ -147,7 +142,6 @@ test("final WebGL image preserves a geographic missing hole and detects a discon
   const supportedArea = await changed(holes, 114, 2.5, 116, 4);
   expect(holeInterior).toBe(0);
   expect(supportedArea).toBeGreaterThan(50);
-  await page.locator(".map-stage").screenshot({ path: info.outputPath("final-hole.png") });
   const before = await page.evaluate(() => (window as unknown as ProbeWindow).windUploads);
   await page.evaluate(() => ((window as unknown as ProbeWindow).disconnectWind = true));
   await field(page, "calm");
@@ -159,18 +153,13 @@ test("final WebGL image preserves a geographic missing hole and detects a discon
   const disconnectedArea = await changed(disconnected, 114, 2.5, 116, 4);
   expect(disconnectedArea).toBe(0);
   expect(disconnectedArea).toBeLessThan(supportedArea);
-  await page
-    .locator(".map-stage")
-    .screenshot({ path: info.outputPath("disconnected-negative-control.png") });
   await page.evaluate(() => ((window as unknown as ProbeWindow).disconnectWind = false));
-  await page.getByRole("button", { name: "Play wind animation", exact: true }).click();
+  await page.getByRole("button", { name: "Start movement", exact: true }).click();
   const animatedSamples = [];
   for (let sample = 0; sample < 2; sample++) {
-    const previous = Number(await page.locator(".wind-source-canvas").getAttribute("data-frames"));
+    const previous = Number(await page.getByTestId("wind-canvas").getAttribute("data-frames"));
     await expect
-      .poll(async () =>
-        Number(await page.locator(".wind-source-canvas").getAttribute("data-frames")),
-      )
+      .poll(async () => Number(await page.getByTestId("wind-canvas").getAttribute("data-frames")))
       .toBeGreaterThan(previous + 2);
     const animated = await finalPixels(page);
     const interior = await changed(animated, 107.5, 3, 109, 4);
@@ -180,7 +169,6 @@ test("final WebGL image preserves a geographic missing hole and detects a discon
     animatedSamples.push({ interior, supported });
     await animated.dispose();
   }
-  await page.locator(".map-stage").screenshot({ path: info.outputPath("animated-hole.png") });
   await info.attach("geographic-final-pixel-oracle", {
     body: JSON.stringify({
       anchors,
@@ -195,6 +183,6 @@ test("final WebGL image preserves a geographic missing hole and detects a discon
   });
   await Promise.all([calm.dispose(), holes.dispose(), disconnected.dispose()]);
   await page.getByRole("combobox", { name: "Map layers", exact: true }).selectOption("air");
-  await expect(page.locator(".wind-source-canvas")).toHaveCount(0);
+  await expect(page.getByTestId("wind-canvas")).toHaveCount(0);
   await page.goto("about:blank");
 });

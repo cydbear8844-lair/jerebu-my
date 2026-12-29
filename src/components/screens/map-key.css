@@ -1,0 +1,36 @@
+/* One row of buttons. Where it does not fit beside the title it goes under it, and there it reaches
+   both edges of the screen: a button that is cut off shows that there are more. */
+.map-key {
+  display: flex;
+  gap: 8px;
+  flex: 1 0 calc(100% + 2 * var(--gutter));
+  height: 50px;
+  margin: 4px calc(-1 * var(--gutter)) -2px;
+  padding: 0 var(--gutter);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.map-key .map-button {
+  position: relative;
+  flex: none;
+  height: 44px;
+  padding: 4px 12px 4px 10px;
+  scroll-margin-inline: var(--gutter);
+  white-space: nowrap;
+}
+.map-key b {
+  font-weight: 700;
+}
+@media (min-width: 1024px) {
+  .map-head:has(.map-key) {
+    row-gap: 6px;
+  }
+  .map-key {
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+  }
+}

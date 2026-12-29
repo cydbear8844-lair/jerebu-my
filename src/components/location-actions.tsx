@@ -1,44 +1,68 @@
 "use client";
 
-import { useState } from "react";
-import { Bookmark, Check, Share2 } from "lucide-react";
+import { Check, Share2 } from "lucide-react";
+import { useId, useState } from "react";
 import { usePreferences } from "./preferences";
+import { useBookmark } from "./use-bookmark";
 
+/** Save and share, for the page of the region or station with this id. */
 export function LocationActions({ id }: { id: string }) {
   const { saved, toggleSaved, t } = usePreferences();
+  const field = useId();
   const [copied, setCopied] = useState(false);
-  const [fallback, setFallback] = useState("");
+  const [address, setAddress] = useState("");
+  const isSaved = saved.includes(id);
+  const { bookmark, onPress } = useBookmark(isSaved);
   async function share() {
+    const { href } = window.location;
     try {
       if (!navigator.clipboard) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(href);
       setCopied(true);
-      setFallback("");
+      setAddress("");
     } catch {
-      setFallback(window.location.href);
+      setCopied(false);
+      setAddress(href);
     }
   }
   return (
-    <div className="location-actions">
-      <button className="button" aria-pressed={saved.includes(id)} onClick={() => toggleSaved(id)}>
-        <Bookmark size={15} fill={saved.includes(id) ? "currentColor" : "none"} />
-        {saved.includes(id) ? t("unsave") : t("save")}
+    <>
+      <button
+        type="button"
+        className="sky-button"
+        aria-pressed={isSaved}
+        onClick={() => {
+          onPress();
+          toggleSaved(id);
+        }}
+      >
+        <span className="press">
+          {bookmark}
+          {t(isSaved ? "unsave" : "save")}
+        </span>
       </button>
-      <button className="button" onClick={() => void share()}>
-        {copied ? <Check size={15} /> : <Share2 size={15} />}
-        {copied ? t("copied") : t("share")}
+      <button type="button" className="sky-button" onClick={() => void share()}>
+        <span className="press">
+          {copied ? <Check aria-hidden="true" /> : <Share2 aria-hidden="true" />}
+          {t(copied ? "copied" : "share")}
+        </span>
       </button>
-      {fallback && (
-        <label className="share-fallback">
-          {t("copyFallback")}
+      <p className="sr-only" role="status">
+        {copied && t("copied")}
+      </p>
+      {address && (
+        <div className="sky-address">
+          <label htmlFor={field}>{t("copyFallback")}</label>
+          {/* Takes the focus, which selects the address, because copying it is the next step. */}
           <input
-            value={fallback}
+            id={field}
+            value={address}
             readOnly
-            onFocus={(e) => e.currentTarget.select()}
-            aria-label={t("copyFallback")}
+            autoFocus
+            onFocus={(event) => event.currentTarget.select()}
           />
-        </label>
+        </div>
       )}
-    </div>
+    </>
   );
 }

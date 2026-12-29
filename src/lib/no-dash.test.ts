@@ -12,4 +12,5 @@ it("shows words, never an em dash, where a value is missing", () => {
   expect(files.length).toBeGreaterThan(50);
   const dash = String.fromCharCode(0x2014);
   expect(files.filter((file) => readFileSync(file, "utf8").includes(dash))).toEqual([]);
-});
+  // It reads every file, which takes a busy machine longer than the usual 5 seconds.
+}, 30_000);

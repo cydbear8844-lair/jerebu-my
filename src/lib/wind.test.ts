@@ -9,6 +9,7 @@ import {
   windColor,
   windHour,
   windVectorFrom,
+  WIND_COLOR_STOPS,
 } from "./wind";
 
 describe("wind vectors and sampling", () => {
@@ -67,8 +68,10 @@ describe("wind vectors and sampling", () => {
 });
 
 describe("wind rendering calculations", () => {
-  it("keeps the fixed colour stops, interpolates and saturates only colour", () => {
-    expect([0, 10, 20, 40, 60, 90].map(windColor)).toEqual([
+  it("keeps the same fixed speeds in both themes, interpolates and saturates only colour", () => {
+    const colors = (theme: "light" | "dark") =>
+      [0, 10, 20, 40, 60, 90].map((speed) => windColor(speed, theme));
+    expect(colors("dark")).toEqual([
       "#48a7d7",
       "#69d9cd",
       "#c9e78c",
@@ -76,7 +79,13 @@ describe("wind rendering calculations", () => {
       "#ef7479",
       "#ef7479",
     ]);
-    expect(windColor(5)).toBe("#59c0d2");
+    expect(windColor(5, "dark")).toBe("#59c0d2");
+    const speeds = [0, 10, 20, 40, 60];
+    for (const theme of ["light", "dark"] as const) {
+      expect(WIND_COLOR_STOPS[theme].map(([speed]) => speed)).toEqual(speeds);
+      expect(colors(theme).slice(0, 5)).toEqual(WIND_COLOR_STOPS[theme].map(([, color]) => color));
+    }
+    expect(colors("light")).not.toEqual(colors("dark"));
     expect(describeWind({ u: 25, v: 0 }).speedKmh).toBe(90);
   });
   it("moves the same distance at 30, 60 and 120 fps within one millimetre", () => {

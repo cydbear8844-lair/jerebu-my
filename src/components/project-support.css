@@ -1,0 +1,20 @@
+.project-support {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  background: var(--tile);
+  color: var(--link);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font-size: 0.875rem;
+}
+.project-support:hover {
+  background: var(--page);
+  border-color: var(--link);
+}
+.project-support:active {
+  background: var(--line);
+}

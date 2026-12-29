@@ -1,24 +1,31 @@
 "use client";
 
+import { ChartLine } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceArea,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
-import { Table2 } from "lucide-react";
+import { DEMO_START } from "@/lib/demo-time";
+import { formatMYT, indexDefinition } from "@/lib/domain";
+import { fill } from "@/lib/i18n";
+import { levelFor, levelWord } from "@/lib/levels";
 import type { HistoryPoint, Station } from "@/lib/types";
-import { formatMYT } from "@/lib/domain";
-import { Category } from "./reading";
 import { usePreferences } from "./preferences";
 import { ServerMessage } from "./server-message";
-import { DEMO_START } from "@/lib/demo-time";
-import { CurrentObservationsNote } from "./live-data-status";
+import { Tile } from "./tiles/tile";
+import "./history.css";
+
+/** The chart library is large, and only the demo has a history. */
+const HistoryChart = dynamic(
+  () => import("./history-chart").then((module) => module.HistoryChart),
+  { ssr: false },
+);
+
+const SCALE = "MY_IPU";
+const HOUR_MS = 3_600_000;
+const HOURS = { "24h": 24, "7d": 168, "30d": 720 };
+type Preset = keyof typeof HOURS;
+/** In Malay "h" stands for days. */
+const MALAY: Record<Preset, string> = { "24h": "24j", "7d": "7h", "30d": "30h" };
 
 type HistoryResponse = {
   points: HistoryPoint[];
@@ -27,47 +34,74 @@ type HistoryResponse = {
   start: string;
   end: string;
 };
-function localInput(time: string) {
-  return new Date(Date.parse(time) + 8 * 3600000).toISOString().slice(0, 16);
+
+/** For live readings, which are not kept: says so in place of a history. */
+export function CurrentObservationsNote() {
+  const { t } = usePreferences();
+  return (
+    <p>
+      {t("currentOnly")}{" "}
+      <Link className="tile-link" href="/about#history" prefetch={false}>
+        <span className="press">{t("historyCoverage")}</span>
+      </Link>
+    </p>
+  );
 }
 
+/** The time in Malaysia, the way a date and time field takes it. */
+function localInput(time: string) {
+  return new Date(Date.parse(time) + 8 * HOUR_MS).toISOString().slice(0, 16);
+}
+function fromLocalInput(value: string) {
+  return Date.parse(`${value}:00+08:00`);
+}
+
+/** The demo's simulated hourly readings of one station, up to the time the page shows. */
 export function History({
   stations,
   initialStationId,
   asOf,
-  disabled = false,
 }: {
   stations: Station[];
-  initialStationId: string;
+  initialStationId: string | undefined;
   asOf: string;
-  disabled?: boolean;
 }) {
   const { t, lang } = usePreferences();
   const id = useId();
-  const [stationId, setStationId] = useState(initialStationId);
-  const [range, setRange] = useState("24h");
-  const [start, setStart] = useState(new Date(Date.parse(asOf) - 24 * 3600000).toISOString());
-  const [end, setEnd] = useState(asOf);
-  const [customStart, setCustomStart] = useState(localInput(start));
-  const [customEnd, setCustomEnd] = useState(localInput(asOf));
-  const [history, setHistory] = useState<HistoryResponse | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(!disabled);
-  const [table, setTable] = useState(false);
-  const [retry, setRetry] = useState(0);
-  const queryEnd = range === "custom" && Date.parse(end) < Date.parse(asOf) ? end : asOf;
-  const queryStart = new Date(
-    Math.max(
-      Date.parse(DEMO_START),
-      range === "custom"
-        ? Math.min(Date.parse(start), Date.parse(queryEnd))
-        : Date.parse(queryEnd) - ({ "24h": 24, "7d": 168, "30d": 720 }[range] ?? 24) * 3600000,
-    ),
-  ).toISOString();
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [preset, setPreset] = useState<Preset | null>("24h");
+  const [custom, setCustom] = useState({ start: asOf, end: asOf });
+  const [fields, setFields] = useState({ from: "", to: "" });
+  const [outOfOrder, setOutOfOrder] = useState(false);
+  const [asTable, setAsTable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{
+    query: string;
+    history?: HistoryResponse;
+    error?: string;
+  } | null>(null);
+
+  // The stations, and the one the page is about, can change with the time shown.
+  const wantedId = chosenId ?? initialStationId;
+  const station = stations.find((item) => item.id === wantedId) ?? stations[0];
+  // Never later than the time shown, also after the demo's clock has been moved back.
+  const last = Date.parse(asOf);
+  const endMs = preset ? last : Math.min(Date.parse(custom.end), last);
+  const startMs = Math.max(
+    Date.parse(DEMO_START),
+    preset ? endMs - HOURS[preset] * HOUR_MS : Math.min(Date.parse(custom.start), endMs),
+  );
+  const start = new Date(startMs).toISOString();
+  const end = new Date(endMs).toISOString();
+  const query = station && String(new URLSearchParams({ stationId: station.id, start, end }));
+  const wanted = `${query} ${attempt}`;
+
   useEffect(() => {
-    if (disabled || !stationId) return;
+    if (!query) return;
     const controller = new AbortController();
-    const query = new URLSearchParams({ stationId, start: queryStart, end: queryEnd });
+    const finish = (outcome: { history?: HistoryResponse; error?: string }) => {
+      if (!controller.signal.aborted) setResult({ query: wanted, ...outcome });
+    };
     fetch(`/api/history?${query}`, { signal: controller.signal, cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json();
@@ -75,284 +109,208 @@ export function History({
           throw new Error(
             typeof payload.error === "string" ? payload.error : "History unavailable",
           );
-        return payload as HistoryResponse;
+        finish({ history: payload as HistoryResponse });
       })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setHistory(data);
-        setError("");
-      })
-      .catch((reason: unknown) => {
-        if (!controller.signal.aborted) {
-          setHistory(null);
-          setError(reason instanceof Error ? reason.message : "History request failed");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
+      .catch((reason: unknown) =>
+        finish({ error: reason instanceof Error ? reason.message : "History request failed" }),
+      );
     return () => controller.abort();
-  }, [stationId, queryStart, queryEnd, disabled, retry]);
-  function changeRange(value: string) {
-    setRange(value);
-    if (value === "custom") return;
-    setLoading(true);
-    setError("");
-    setRetry((value) => value + 1);
-    setStart(
-      new Date(
-        Date.parse(asOf) - ({ "24h": 24, "7d": 168, "30d": 720 }[value] ?? 24) * 3600000,
-      ).toISOString(),
-    );
-    setEnd(asOf);
-  }
-  const points = (history?.points ?? []).filter(
-    (point) =>
-      Date.parse(point.observedAt) <= Date.parse(queryEnd) &&
-      Date.parse(point.observedAt) >= Date.parse(queryStart),
-  );
-  const rangePending =
-    history !== null && (history.start !== queryStart || history.end !== queryEnd);
-  const values = points.filter(
-    (point): point is HistoryPoint & { value: number } => point.value !== null,
+  }, [query, wanted]);
+
+  if (!station) return null;
+  const answer = result?.query === wanted ? result : null;
+  const points = (answer?.history?.points ?? []).filter(({ observedAt }) => {
+    const at = Date.parse(observedAt);
+    return at >= startMs && at <= endMs;
+  });
+  const values = points.flatMap(({ value, observedAt }) =>
+    value === null ? [] : [{ value, observedAt }],
   );
   const peak = [...values].sort((a, b) => b.value - a.value)[0];
-  const maximum = Math.max(100, Math.ceil((peak?.value ?? 100) / 50) * 50);
-  if (disabled) return <CurrentObservationsNote />;
+  const available = fill(t("hoursAvailable"), { count: values.length, total: points.length });
+
+  function chooseCustom() {
+    setFields({ from: localInput(start), to: localInput(end) });
+    setCustom({ start, end });
+    setPreset(null);
+  }
+  function applyCustom() {
+    const from = fromLocalInput(fields.from);
+    const to = fromLocalInput(fields.to);
+    const ordered = from < to;
+    setOutOfOrder(!ordered);
+    if (ordered)
+      setCustom({ start: new Date(from).toISOString(), end: new Date(to).toISOString() });
+  }
+
   return (
-    <section className="history-panel" aria-labelledby={`${id}-title`}>
-      <div className="section-heading">
-        <div>
-          <span className="section-label">{t("simulated")}</span>
-          <h2 id={`${id}-title`}>{t("historyTitle")}</h2>
-        </div>
-        <button
-          className="button button-ghost"
-          onClick={() => setTable(!table)}
-          aria-pressed={table}
-        >
-          <Table2 size={15} />
-          {table ? t("chart") : t("dataTable")}
-        </button>
-      </div>
-      <div className="history-toolbar">
-        <label className="station-select">
-          <span>{t("selectedStation")}</span>
-          <select
-            value={stationId}
-            aria-label={t("selectedStation")}
-            onChange={(event) => {
-              setStationId(event.target.value);
-              setLoading(true);
-            }}
-            disabled={disabled}
-          >
-            {stations.map((station) => (
-              <option key={station.id} value={station.id}>
-                {station.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="range-controls" aria-label={t("history")}>
-          {["24h", "7d", "30d", "custom"].map((value) => (
-            <button
-              key={value}
-              aria-pressed={range === value}
-              onClick={() => changeRange(value)}
-              disabled={disabled}
+    <Tile kind="history" title={t("historyTitle")} icon={ChartLine}>
+      <div className="history-tools">
+        {stations.length > 1 && (
+          <div className="tile-select">
+            <label htmlFor={`${id}-station`}>{t("selectedStation")}</label>
+            <select
+              id={`${id}-station`}
+              value={station.id}
+              onChange={(event) => setChosenId(event.target.value)}
             >
-              {value === "custom" ? t("custom") : value}
+              {stations.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div className="history-buttons" role="group" aria-label={t("history")}>
+          {(Object.keys(HOURS) as Preset[]).map((item) => (
+            <button
+              key={item}
+              type="button"
+              className="tile-button"
+              aria-pressed={preset === item}
+              onClick={() => {
+                setPreset(item);
+                setOutOfOrder(false);
+              }}
+            >
+              <span className="press">{lang === "bm" ? MALAY[item] : item}</span>
             </button>
           ))}
+          <button
+            type="button"
+            className="tile-button"
+            aria-pressed={preset === null}
+            onClick={chooseCustom}
+          >
+            <span className="press">{t("custom")}</span>
+          </button>
         </div>
       </div>
-      {range === "custom" && (
+      {preset === null && (
         <form
-          className="custom-range"
+          className="history-custom"
           onSubmit={(event) => {
             event.preventDefault();
-            const from = Date.parse(`${customStart}:00+08:00`),
-              to = Date.parse(`${customEnd}:00+08:00`);
-            if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) {
-              setError("Start must be before end. Enter valid Malaysian times.");
-              return;
-            }
-            setError("");
-            setLoading(true);
-            setRetry((value) => value + 1);
-            setStart(new Date(from).toISOString());
-            setEnd(new Date(to).toISOString());
+            applyCustom();
           }}
         >
-          <label>
-            {t("from")}
-            <input
-              type="datetime-local"
-              value={customStart}
-              required
-              onChange={(e) => setCustomStart(e.target.value)}
-            />
-          </label>
-          <label>
-            {t("to")}
-            <input
-              type="datetime-local"
-              value={customEnd}
-              required
-              onChange={(e) => setCustomEnd(e.target.value)}
-            />
-          </label>
-          <button className="button button-primary" type="submit">
-            {t("apply")}
+          {(["from", "to"] as const).map((field) => (
+            <div key={field}>
+              <label htmlFor={`${id}-${field}`}>{t(field)}</label>
+              <input
+                id={`${id}-${field}`}
+                type="datetime-local"
+                required
+                value={fields[field]}
+                onChange={(event) => setFields({ ...fields, [field]: event.target.value })}
+              />
+            </div>
+          ))}
+          <button type="submit" className="tile-button">
+            <span className="press">{t("apply")}</span>
           </button>
+          <p role="alert">
+            {outOfOrder && (
+              <ServerMessage message="Start must be before end. Enter valid Malaysian times." />
+            )}
+          </p>
         </form>
       )}
-      <div className="history-meta">
-        <span>
-          {t("source")}: {history?.sourceId ?? "demo-mys-ipu"} · MY IPU · {t("hourly")}
-        </span>
-        <span>
-          {formatMYT(queryStart, lang)} – {formatMYT(queryEnd, lang)} MYT
-        </span>
-      </div>
-      <p className="source-caption history-time-basis">{t("historyTimeBasis")}</p>
-      {disabled ? (
-        <p className="empty-state">{t("noLive")}</p>
-      ) : loading || rangePending ? (
-        <div className="chart-state" role="status">
-          {t("loading")}
-        </div>
-      ) : error ? (
-        <div className="chart-state" role="alert">
-          <p>
-            <ServerMessage message={error} />
-          </p>
-          <button
-            className="button"
-            onClick={() => {
-              setLoading(true);
-              setRetry((value) => value + 1);
-            }}
-          >
-            {t("retry")}
-          </button>
-        </div>
-      ) : values.length === 0 ? (
-        <p className="chart-state">{t("historyUnavailable")}</p>
-      ) : table ? (
-        <div className="history-data-table table-scroll">
-          <table>
-            <caption className="sr-only">
-              {t("simulated")}: {stations.find((s) => s.id === stationId)?.name}
-            </caption>
-            <thead>
-              <tr>
-                <th>{t("time")} (MYT)</th>
-                <th>IPU</th>
-                <th>{t("category")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {points.map((point) => (
-                <tr key={point.observedAt}>
-                  <td>{formatMYT(point.observedAt, lang)}</td>
-                  <td>{point.value ?? t("noData")}</td>
-                  <td>
-                    <Category value={point.value} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div
-          className="history-chart"
-          data-testid="history-chart"
-          data-point-count={points.length}
-          data-station-id={stationId}
-          data-gap-count={points.length - values.length}
-          role="img"
-          aria-label={`${stations.find((s) => s.id === stationId)?.name}: ${values.length}/${points.length} ${t("simulated")}. ${t("gaps")}`}
-        >
-          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <LineChart data={points} margin={{ top: 12, right: 12, bottom: 0, left: -18 }}>
-              <CartesianGrid vertical={false} stroke="#2B4145" strokeDasharray="2 5" />
-              <ReferenceArea y1={0} y2={50} fill="#9AC46B" fillOpacity={0.055} strokeOpacity={0} />
-              <ReferenceArea
-                y1={50}
-                y2={100}
-                fill="#D9BD65"
-                fillOpacity={0.045}
-                strokeOpacity={0}
-              />
-              <XAxis
-                dataKey="observedAt"
-                minTickGap={65}
-                tick={{ fill: "#A4B7B7", fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(value: string) =>
-                  formatMYT(
-                    value,
-                    lang,
-                    range === "24h"
-                      ? { hour: "2-digit", minute: "2-digit" }
-                      : { month: "short", day: "numeric" },
-                  )
-                }
-              />
-              <YAxis
-                domain={[0, maximum]}
-                tick={{ fill: "#A4B7B7", fontSize: 11 }}
-                tickLine={false}
-                axisLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  background: "#111A1D",
-                  border: "1px solid #789593",
-                  borderRadius: 0,
-                  fontSize: 12,
-                  color: "#EDF4F2",
-                }}
-                labelFormatter={(label) => `${formatMYT(String(label), lang)} MYT`}
-                formatter={(value) => [value, "IPU (demo)"]}
-              />
-              <Line
-                type="linear"
-                dataKey="value"
-                name="IPU"
-                stroke="#DCE7E5"
-                strokeWidth={1.8}
-                dot={false}
-                activeDot={{ r: 4, fill: "#69D9CD" }}
-                connectNulls={false}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-      <div className="history-footnote">
-        <p>
-          {t("gaps")} {t("allTimes")}
-        </p>
-        {!loading && peak && (
-          <span>
-            {t("periodPeak")}: <strong>{peak.value} IPU</strong> ·{" "}
-            {formatMYT(peak.observedAt, lang)}
-          </span>
+      <p className="history-period">
+        <strong>{station.name}</strong>
+        {": "}
+        {fill(t("timeRange"), { start: formatMYT(start, lang), end: formatMYT(end, lang) })}
+      </p>
+      <div className="history-plot">
+        <p role="status">{!answer && t("loading")}</p>
+        {answer?.error !== undefined && (
+          <>
+            <p role="alert">
+              <ServerMessage message={answer.error} />
+            </p>
+            <button
+              type="button"
+              className="tile-button"
+              onClick={() => setAttempt((count) => count + 1)}
+            >
+              <span className="press">{t("retry")}</span>
+            </button>
+          </>
         )}
+        {answer?.history &&
+          (values.length === 0 ? (
+            <p>{t("historyUnavailable")}</p>
+          ) : asTable ? (
+            <HistoryTable points={points} station={station} />
+          ) : (
+            <HistoryChart
+              points={points}
+              scale={SCALE}
+              clock={endMs - startMs <= 24 * HOUR_MS}
+              label={`${station.name}. ${t("simulated")}. ${available} ${t("gaps")}`}
+            />
+          ))}
       </div>
-      {!loading && history && (
-        <span className="source-caption">
-          {values.length} / {points.length}{" "}
-          {lang === "en" ? "hourly observations available" : "pemerhatian sejam tersedia"}.{" "}
-          {t("demoClock")}
-        </span>
+      {peak && (
+        <p>
+          {t("periodPeak")}: <strong>{peak.value}</strong> {indexDefinition(SCALE).unit},{" "}
+          {formatMYT(peak.observedAt, lang)}
+        </p>
       )}
-    </section>
+      <button
+        type="button"
+        className="tile-button history-view"
+        aria-pressed={asTable}
+        onClick={() => setAsTable(!asTable)}
+      >
+        <span className="press">{t("dataTable")}</span>
+      </button>
+      <div className="tile-note">
+        {answer?.history && <p>{available}</p>}
+        <p>
+          {t("simulated")}. {t("gaps")} {t("allTimes")}
+        </p>
+        <p>{t("historyTimeBasis")}</p>
+        <p>{t("demoClock")}</p>
+      </div>
+    </Tile>
+  );
+}
+
+function HistoryTable({ points, station }: { points: HistoryPoint[]; station: Station }) {
+  const { t, lang } = usePreferences();
+  const caption = `${t("simulated")}: ${station.name}`;
+  return (
+    // Can hold 720 rows, so it scrolls inside the tile and takes the focus for the arrow keys.
+    <div className="history-table" role="region" aria-label={caption} tabIndex={0}>
+      <table>
+        <caption className="sr-only">{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t("time")} (MYT)</th>
+            <th scope="col">{indexDefinition(SCALE).unit}</th>
+            <th scope="col">{t("category")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map(({ observedAt, value }) => {
+            const level = levelFor(value, SCALE);
+            return (
+              <tr key={observedAt} data-level={level}>
+                <td>{formatMYT(observedAt, lang)}</td>
+                <td>{value ?? t("noData")}</td>
+                <td>
+                  <span className="history-level">
+                    <span className="tile-swatch" aria-hidden="true" />
+                    {levelWord(level, SCALE, lang)}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

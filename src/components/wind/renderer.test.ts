@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { DEMO_CLOCK } from "@/lib/demo-time";
-import { createDemoWindField } from "@/lib/wind";
+import { createDemoWindField, windColor } from "@/lib/wind";
+import { MAP_INK } from "@/lib/map-colors";
 import { WindRenderer, WIND_EXAGGERATION, type WindRenderOptions } from "./renderer";
 
 const SOURCE = "jerebu-wind";
@@ -13,10 +14,14 @@ const options: WindRenderOptions = {
   shading: false,
   opacity: 0.8,
   quality: "low",
+  theme: "dark",
+  ink: false,
 };
 
 class TestMap {
   ready = true;
+  gone = false;
+  askedWithoutStyle = 0;
   listeners = new Map<string, Set<() => void>>();
   sources = new Map<string, ReturnType<TestMap["makeSource"]>>();
   layers = new Map<string, { id: string }>();
@@ -48,6 +53,7 @@ class TestMap {
   loseContext() {
     this.savedCanvas = this.getSource(SOURCE)?.getCanvas();
     this.ready = false;
+    this.gone = true;
     this.sources.clear();
     this.layers.clear();
     this.fire("webglcontextlost");
@@ -60,11 +66,15 @@ class TestMap {
     }
     this.fire("style.load");
   }
-  isStyleLoaded = () => this.ready;
+  /** MapLibre writes a warning to the console when there is no style to ask. */
+  isStyleLoaded = () => {
+    if (this.gone && !this.ready) this.askedWithoutStyle++;
+    return this.ready;
+  };
   getContainer = () => this.container;
   getSource = (id: string) => this.sources.get(id);
   getLayer = (id: string) => this.layers.get(id);
-  getStyle = () => ({ layers: [...this.layers.values()] });
+  getStyle = () => (this.gone && !this.ready ? undefined : { layers: [...this.layers.values()] });
   isMoving = () => false;
   unproject = ([x, y]: [number, number]) => ({ lng: 100 + x / 100, lat: 7 - y / 100 });
   addSource(id: string, spec: { canvas: HTMLCanvasElement }) {
@@ -91,6 +101,7 @@ let map: TestMap;
 let frameId: number;
 let frames: Map<number, FrameRequestCallback>;
 let stroke: ReturnType<typeof vi.fn>;
+let context: Partial<CanvasRenderingContext2D>;
 let disconnect: ReturnType<typeof vi.fn>;
 let intersect: (entries: { isIntersecting: boolean }[]) => void;
 
@@ -105,7 +116,7 @@ beforeEach(() => {
   frames = new Map();
   stroke = vi.fn();
   disconnect = vi.fn();
-  const context = {
+  const drawing = {
     clearRect: vi.fn(),
     drawImage: vi.fn(),
     beginPath: vi.fn(),
@@ -114,8 +125,9 @@ beforeEach(() => {
     stroke,
     fillRect: vi.fn(),
   };
+  context = drawing as Partial<CanvasRenderingContext2D>;
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
-    context as unknown as CanvasRenderingContext2D,
+    drawing as unknown as CanvasRenderingContext2D,
   );
   vi.stubGlobal(
     "IntersectionObserver",
@@ -140,6 +152,142 @@ afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+describe("wind colours", () => {
+  // The field has one speed, 36 km/h.
+  const drawn = () => context.strokeStyle;
+  const runFrames = () => {
+    for (const at of [1000, 1050]) {
+      const [callback] = frames.values();
+      frames.clear();
+      callback(at);
+    }
+  };
+
+  it.each([true, false])(
+    "follow the theme on the same canvas, source and listeners (paused=%s)",
+    (paused) => {
+      start(paused);
+      const listeners = () => [...map.listeners.values()].map(({ size }) => size);
+      const before = listeners();
+      if (!paused) runFrames();
+      expect(drawn()).toBe(windColor(36, "dark"));
+      const { canvas } = renderer;
+      renderer.configure({ ...options, paused, theme: "light" });
+      if (!paused) runFrames();
+      expect(drawn()).toBe(windColor(36, "light"));
+      expect(renderer.canvas).toBe(canvas);
+      expect(map.additions).toEqual({ sources: 1, layers: 1 });
+      expect(listeners()).toEqual(before);
+      expect(frames.size).toBe(paused ? 0 : 1);
+    },
+  );
+});
+
+describe("the ink of the wind over the levels", () => {
+  it.each([true, false])("is one colour, a little wider, in each theme (paused=%s)", (paused) => {
+    renderer = new WindRenderer(map as unknown as MapLibreMap, { ...options, paused, ink: true });
+    renderer.setField(createDemoWindField(DEMO_CLOCK, "gradient"));
+    const colors = new Set<unknown>();
+    stroke.mockImplementation(() => colors.add(context.strokeStyle));
+    const draw = () => {
+      if (paused) return;
+      for (const at of [1000, 1050]) {
+        const [callback] = frames.values();
+        frames.clear();
+        callback(at);
+      }
+    };
+    colors.clear();
+    renderer.configure({ ...options, paused, ink: true });
+    draw();
+    expect([...colors]).toEqual([MAP_INK.dark]);
+    expect(context.lineWidth).toBe(1.4);
+    colors.clear();
+    renderer.configure({ ...options, paused, ink: true, theme: "light" });
+    draw();
+    expect([...colors]).toEqual([MAP_INK.light]);
+    colors.clear();
+    renderer.configure({ ...options, paused, theme: "light" });
+    draw();
+    expect(colors.size).toBeGreaterThan(5);
+  });
+});
+
+describe("wind trails", () => {
+  /** How much of a trail one frame of 100 ms leaves, on a map as wide as `degrees`. */
+  function left(degrees: number) {
+    map.unproject = ([x, y]) => ({ lng: 105 + (x / 800) * degrees, lat: 4 - (y / 800) * degrees });
+    start();
+    for (const at of [1000, 1100]) {
+      const [callback] = frames.values();
+      frames.clear();
+      callback(at);
+    }
+    renderer.destroy();
+    const [, share] = /rgba\(0,0,0,(.+)\)/.exec(String(context.fillStyle))!;
+    return 1 - Number(share);
+  }
+
+  it("last the same on every view of the whole country", () => {
+    expect(left(24)).toBeCloseTo(Math.exp(-0.1 / 0.65), 6);
+    expect(left(40)).toBe(left(24));
+  });
+
+  it("fade sooner when zoomed in, so that they grow no longer on screen", () => {
+    // Twice as close, the wind crosses the screen twice as fast.
+    expect(Math.log(left(5)) / Math.log(left(10))).toBeCloseTo(2, 6);
+    expect(left(5)).toBeLessThan(left(24) ** 3.5);
+  });
+});
+
+describe("wind on a quick or a small screen", () => {
+  const run = (times: number[]) => {
+    for (const at of times) {
+      const [callback] = frames.values();
+      frames.clear();
+      callback(at);
+    }
+  };
+
+  it("fades in steps that 8 bits of colour can follow down to nothing", () => {
+    // As wide as the whole country, where the trails last longest and one frame fades least.
+    map.unproject = ([x, y]) => ({ lng: 97 + (x / 800) * 24, lat: 9 - (y / 800) * 24 });
+    start();
+    const shares: number[] = [];
+    vi.mocked(context.fillRect!).mockImplementation(() => {
+      const [, share] = /rgba\(0,0,0,(.+)\)/.exec(String(context.fillStyle))!;
+      shares.push(Number(share));
+    });
+    // One second at 60 frames.
+    run(Array.from({ length: 61 }, (_, i) => 1000 + (i * 1000) / 60));
+    expect(shares.length).toBeGreaterThan(5);
+    // A step of 0.1 can still take 1 from an alpha of 5 in 255. One frame alone fades by 0.025.
+    for (const share of shares) expect(share).toBeGreaterThanOrEqual(0.1);
+    const left = shares.reduce((rest, share) => rest * (1 - share), 1);
+    expect(left).toBeGreaterThan(Math.exp(-1 / 0.65) * 0.99);
+    expect(left).toBeLessThan(Math.exp(-1 / 0.65) * 1.2);
+  });
+
+  it("draws fewer lines where the wind covers little of the screen", () => {
+    const lines = (degrees: number) => {
+      map.unproject = ([x, y]) => ({
+        lng: 109 + ((x - 400) / 800) * degrees,
+        lat: 4 - ((y - 250) / 800) * degrees,
+      });
+      start();
+      run([1000, 1050]);
+      const { length } = stroke.mock.calls;
+      stroke.mockClear();
+      renderer.destroy();
+      return length;
+    };
+    expect(lines(12)).toBeGreaterThan(200);
+    // The field is then 260 of the 800 pixels wide and 130 high: room for 113 lines.
+    expect(lines(80)).toBeLessThanOrEqual(113);
+    expect(lines(80)).toBeGreaterThan(60);
+  });
 });
 
 describe("wind context recovery", () => {
@@ -211,6 +359,16 @@ describe("wind context recovery", () => {
     },
   );
 
+  it("keeps an opacity chosen while the context was lost", () => {
+    start(true);
+    map.loseContext();
+    renderer.configure({ ...options, paused: true, opacity: 0.3 });
+    map.setPaintProperty.mockClear();
+    map.loadStyle(true);
+    map.fire("webglcontextrestored");
+    expect(map.setPaintProperty).toHaveBeenCalledWith(LAYER, "raster-opacity", 0.3);
+  });
+
   it("starts after existing sources finish even when no new style.load occurs", () => {
     map.ready = false;
     start();
@@ -229,6 +387,7 @@ describe("wind context recovery", () => {
       map.loseContext();
       renderer.destroy();
       expect(() => start(paused)).not.toThrow();
+      expect(map.askedWithoutStyle).toBe(0);
       expect(map.sources.size).toBe(0);
       expect(frames.size).toBe(0);
       map.fire("webglcontextrestored");

@@ -12,7 +12,6 @@ const preferences: WindPreferences = {
   mode: "wind",
   source: "demo",
   pattern: "varied",
-  paused: false,
   opacity: 0.8,
   shading: false,
   quality: "balanced",

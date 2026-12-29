@@ -1,105 +1,62 @@
-.support-page {
-  max-width: 1040px;
-  padding: 32px 32px 56px;
-  margin: 0 auto;
-}
-.support-heading {
-  margin: 28px 0;
-  max-width: 680px;
-}
-.support-heading h1 {
-  margin: 8px 0 12px;
-  font-size: clamp(36px, 5vw, 54px);
-}
-.support-heading p,
-.support-payment-note {
-  color: var(--text-muted);
-  font-size: 14px;
-  line-height: 1.8;
-}
+/* One under the other: a camera then sees one code at a time, at full size. */
 .support-methods {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border: 1px solid var(--border-muted);
-  background: var(--surface-panel);
+  gap: 16px;
+  margin: 28px 0;
 }
 .support-method {
   min-width: 0;
-  padding: 24px;
-}
-.support-method + .support-method {
-  border-left: 1px solid var(--border-control);
-}
-.support-method-heading {
-  min-height: 100px;
+  padding: 20px;
+  background: var(--tile);
+  border: 1px solid var(--line);
+  border-radius: 18px;
   overflow-wrap: anywhere;
 }
-.support-method h2 {
-  font-size: 30px;
-  margin: 8px 0 2px;
+@media (max-width: 480px) {
+  .support-method {
+    padding-inline: 12px;
+  }
 }
-.support-method-heading p {
-  color: var(--text-muted);
-  font-size: 13px;
-  margin: 0 0 18px;
+.info-page .support-method :is(h2, p) {
+  margin: 0;
 }
+/* White in both themes, so that a phone can read the code. */
 .support-qr-frame {
-  max-width: 310px;
-  margin: 0 auto;
+  max-width: max(310px, 19.375rem);
+  margin: 16px auto 0;
   padding: 12px;
-  background: #f7f7fb;
+  background: #ffffff;
+  border-radius: 12px;
 }
 .support-qr-frame svg {
   display: block;
   width: 100%;
   aspect-ratio: 1;
-  overflow: hidden;
 }
 .support-method-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  max-width: 310px;
-  margin: 20px auto 0;
+  display: grid;
+  gap: 8px;
+  max-width: max(310px, 19.375rem);
+  margin: 16px auto 0;
 }
 .support-method-actions a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
   gap: 8px;
-  font-size: 14px;
-}
-.support-paypal-link {
-  color: var(--accent-ui);
-}
-.support-download,
-.support-privacy {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.support-payment-note {
-  margin: 24px 0 8px;
-}
-.support-privacy {
-  display: inline-flex;
-  align-items: center;
   min-height: 44px;
-  color: var(--accent-ui);
+  text-align: center;
 }
-@media (max-width: 650px) {
-  .support-page {
-    padding: 24px 16px 40px;
-  }
-  .support-methods {
-    grid-template-columns: 1fr;
-  }
-  .support-method {
-    padding: 20px 16px;
-  }
-  .support-method + .support-method {
-    border-left: 0;
-    border-top: 1px solid var(--border-control);
-  }
+.support-method-actions .support-button {
+  padding: 8px 14px;
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.support-method-actions .support-button:hover {
+  background: var(--page);
+}
+.support-method-actions .support-button:active {
+  background: var(--line);
 }

@@ -146,6 +146,11 @@ function useResolvedTheme(themeProp?: "light" | "dark"): Theme {
 type MapContextValue = {
   map: MapLibreGL.Map | null;
   isLoaded: boolean;
+  /**
+   * Counts the styles loaded. MapLibre puts its last style back after a lost
+   * WebGL context, without what changed while there was none.
+   */
+  styleLoads: number;
   resolvedTheme: Theme;
 };
 
@@ -218,9 +223,9 @@ function DefaultLoader() {
   return (
     <div className="bg-background/50 absolute inset-0 z-10 flex items-center justify-center backdrop-blur-xs">
       <div className="flex gap-1">
-        <span className="bg-muted-foreground/60 size-1.5 animate-pulse rounded-full" />
-        <span className="bg-muted-foreground/60 size-1.5 animate-pulse rounded-full [animation-delay:150ms]" />
-        <span className="bg-muted-foreground/60 size-1.5 animate-pulse rounded-full [animation-delay:300ms]" />
+        <span className="bg-muted-foreground/60 size-1.5 rounded-full" />
+        <span className="bg-muted-foreground/60 size-1.5 rounded-full" />
+        <span className="bg-muted-foreground/60 size-1.5 rounded-full" />
       </div>
     </div>
   );
@@ -255,6 +260,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
   const [mapInstance, setMapInstance] = useState<MapLibreGL.Map | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [isStyleLoaded, setIsStyleLoaded] = useState(false);
+  const [styleLoads, setStyleLoads] = useState(0);
   const [pendingStyle, setPendingStyle] = useState<MapStyleOption | null>(null);
   const currentStyleRef = useRef<MapStyleOption | null>(null);
   const styleSwapInFlightRef = useRef(false);
@@ -308,6 +314,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     const styleLoadHandler = () => {
       styleSwapInFlightRef.current = false;
       setIsStyleLoaded(true);
+      setStyleLoads((loads) => loads + 1);
     };
     const loadHandler = () => setIsLoaded(true);
 
@@ -398,9 +405,10 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     () => ({
       map: mapInstance,
       isLoaded: isLoaded && isStyleLoaded,
+      styleLoads,
       resolvedTheme,
     }),
-    [mapInstance, isLoaded, isStyleLoaded, resolvedTheme],
+    [mapInstance, isLoaded, isStyleLoaded, styleLoads, resolvedTheme],
   );
 
   return (
@@ -1802,7 +1810,7 @@ function MapGeoJSON<
   interactive = false,
   beforeId,
 }: MapGeoJSONProps<P>) {
-  const { map, isLoaded, resolvedTheme } = useMap();
+  const { map, isLoaded, styleLoads, resolvedTheme } = useMap();
   const autoId = useId();
   const id = propId ?? autoId;
   const sourceId = `geojson-source-${id}`;
@@ -1862,7 +1870,7 @@ function MapGeoJSON<
       | MapLibreGL.GeoJSONSource
       | undefined;
     source?.setData(data as never);
-  }, [isLoaded, map, data, sourceId]);
+  }, [isLoaded, styleLoads, map, data, sourceId]);
 
   // Sync layers and paint when visibility or styling changes.
   useEffect(() => {
@@ -1919,6 +1927,7 @@ function MapGeoJSON<
     }
   }, [
     isLoaded,
+    styleLoads,
     map,
     sourceId,
     fillLayerId,

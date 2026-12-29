@@ -142,13 +142,20 @@ export function createWindLoader(fetcher: typeof fetch = fetch, now = Date.now) 
       let loading = pending.get(key);
       if (!loading) {
         admissions = admissions.filter((t) => t > clock - DAY);
-        if (
-          clock < cooldown ||
-          admissions.length >= 16 ||
-          admissions.filter((t) => t > clock - HOUR).length >= 4
-        )
+        const inHour = admissions.filter((t) => t > clock - HOUR).length;
+        if (clock < cooldown || admissions.length >= 16 || inHour >= 4)
           throw new WindError("Wind request budget reached. Try again later.");
         admissions.push(clock);
+        // Counted in the host's log. The two numbers are those of this process alone.
+        console.info(
+          JSON.stringify({
+            event: "wind-request",
+            day,
+            kind: historical ? "historical-forecast" : "forecast",
+            inHour: inHour + 1,
+            inDay: admissions.length,
+          }),
+        );
         loading = (async () => {
           try {
             const response = await fetcher(windRequestUrl(day, historical), {

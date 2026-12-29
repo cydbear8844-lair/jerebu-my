@@ -11,7 +11,8 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "@testing-library/jest-dom/vitest";
 import type { Snapshot } from "@/lib/types";
-import { useNearMe, NearMeCard, NearMeMapEffects, NearMeButton } from "./near-me";
+import { useNearMe } from "@/lib/use-near-me";
+import { NearMeCard, NearMeMapEffects, NearMeButton } from "./near-me";
 
 const mockUseMap = vi.hoisted(() => vi.fn());
 vi.mock("./ui/map", () => ({
@@ -128,15 +129,16 @@ describe("Near Me location intent", () => {
     expect(result.current.state.phase).toBe("ping");
   });
   it.each([
-    [1, "denied"],
-    [2, "could not be determined"],
-    [3, "timed out"],
-  ])("explains browser error %s without location", (code, message) => {
+    [1, "denied", "denied"],
+    [2, "could not be determined", "unavailable"],
+    [3, "timed out", "timeout"],
+  ])("explains browser error %s without location", (code, message, reason) => {
     const { result } = renderHook(() => useNearMe(snapshot));
     act(() => result.current.locate());
     act(() => callbacks[0].error({ code } as GeolocationPositionError));
     expect(result.current.state.phase).toBe("error");
     expect(result.current.state.message).toContain(message);
+    expect(result.current.state.reason).toBe(reason);
     expect(result.current.state.position).toBeUndefined();
   });
   it("retains true outside coordinates without choosing a station or flight", async () => {
@@ -147,13 +149,31 @@ describe("Near Me location intent", () => {
     expect(result.current.state.phase).toBe("error");
     expect(result.current.state.nearest).toBeUndefined();
     expect(result.current.state.message).toContain("outside");
+    expect(result.current.state.reason).toBe("outside");
   });
   it("provides a no-eligible result at the selected snapshot without falling back", async () => {
     const { result } = renderHook(() => useNearMe({ ...snapshot, observations: [] }));
     act(() => result.current.locate());
     await act(async () => callbacks[0].success(position()));
-    expect(result.current.state.message).toContain("No station");
+    expect(result.current.state.message).toBe("No station has a current reading right now.");
+    expect(result.current.state.reason).toBe("no-reading");
     expect(fetch).not.toHaveBeenCalled();
+  });
+  it("gives a reason for a missing feature, an invalid position and an unchecked boundary", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false })),
+    );
+    const { result } = renderHook(() => useNearMe(snapshot));
+    act(() => result.current.locate());
+    await act(async () => callbacks[0].success(position()));
+    expect(result.current.state.reason).toBe("unchecked");
+    act(() => result.current.locate());
+    await act(async () => callbacks[1].success(position(999)));
+    expect(result.current.state.reason).toBe("invalid");
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: undefined });
+    act(() => result.current.locate());
+    expect(result.current.state.reason).toBe("unsupported");
   });
   it("labels zero demo values, distance, freshness and station detail link honestly", async () => {
     const { result } = renderHook(() => useNearMe(snapshot));
@@ -163,11 +183,49 @@ describe("Near Me location intent", () => {
     render(<NearMeCard controller={result.current} />);
     expect(screen.getByText("0")).toBeInTheDocument();
     expect(screen.getByText(/Fictional demo station/)).toBeInTheDocument();
-    expect(screen.getByText(/Fresh at selected time/)).toBeInTheDocument();
+    expect(screen.getByText("Measured at 21 Sept 2026, 12:00 MYT")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View station" })).toHaveAttribute(
       "href",
       "/station/a",
     );
+  });
+  it.each([
+    [
+      "en",
+      "Nearest station",
+      "No station has a current reading right now.",
+      /eligible|compatible/i,
+    ],
+    [
+      "bm",
+      "Stesen terdekat",
+      "Tiada stesen yang ada bacaan semasa buat masa ini.",
+      /layak|serasi/i,
+    ],
+  ])("uses the plain words of Home in %s", async (lang, label, none, old) => {
+    localStorage.setItem("jerebu-language", lang);
+    const { result, rerender: change } = renderHook(({ readings }) => useNearMe(readings), {
+      initialProps: { readings: snapshot },
+    });
+    act(() => result.current.locate());
+    await act(async () => callbacks[0].success(position()));
+    const { container, rerender } = render(<NearMeCard controller={result.current} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(container).not.toHaveTextContent(old);
+
+    // The station was found, but the boundaries could not be read.
+    vi.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response);
+    act(() => result.current.locate());
+    await act(async () => callbacks[1].success(position()));
+    rerender(<NearMeCard controller={result.current} />);
+    expect(result.current.state.reason).toBe("unchecked");
+    expect(container).not.toHaveTextContent(old);
+
+    change({ readings: { ...snapshot, observations: [] } });
+    act(() => result.current.locate());
+    await act(async () => callbacks[2].success(position()));
+    rerender(<NearMeCard controller={result.current} />);
+    expect(screen.getByText(none)).toBeInTheDocument();
   });
   it("reveals station details only when the map settles", async () => {
     const { result } = renderHook(() => useNearMe(snapshot));
@@ -191,7 +249,10 @@ describe("Near Me location intent", () => {
     expect(screen.getByRole("button", { name: "Berdekatan saya" })).toBeInTheDocument();
     act(() => result.current.locate());
     rerender(<NearMeButton controller={result.current} />);
-    expect(screen.getByRole("button", { name: "Mencari lokasi…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Mencari lokasi… Batal" })).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
   });
   it("translates result details and permission errors in Bahasa Malaysia", async () => {
     localStorage.setItem("jerebu-language", "bm");
@@ -202,7 +263,8 @@ describe("Near Me location intent", () => {
     const { rerender } = render(<NearMeCard controller={result.current} />);
     expect(screen.getByRole("link", { name: "Lihat stesen" })).toBeInTheDocument();
     expect(screen.getByText(/Stesen dan bacaan demo rekaan/)).toBeInTheDocument();
-    expect(screen.getByText(/Terkini pada masa dipilih/)).toBeInTheDocument();
+    expect(screen.getByText(/^Diukur pada .*12:00 MYT$/)).toBeInTheDocument();
+    expect(screen.getByText(/· IPU Malaysia$/)).toBeInTheDocument();
     act(() => result.current.locate());
     act(() => callbacks[1].error({ code: 1 } as GeolocationPositionError));
     rerender(<NearMeCard controller={result.current} />);
@@ -281,6 +343,8 @@ describe("Near Me camera lifecycle", () => {
         moving = !reduced;
       }),
       isMoving: () => moving,
+      getCenter: () => ({ distanceTo: () => 0 }),
+      getZoom: () => 12,
       stop: vi.fn(() => {
         moving = false;
         events.get("moveend")?.();
@@ -310,10 +374,13 @@ describe("Near Me camera lifecycle", () => {
   }
   it("starts with an anchored ping, flies after 200ms and settles on moveend", () => {
     const { map, events, transition, unmount } = setup();
+    // The camera can still be on its way somewhere else, which has to end before the flight.
+    map.stop.mockImplementation(() => events.get("moveend")?.());
     expect(screen.getByRole("img", { name: "Your approximate location" })).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(199));
     expect(map.fitBounds).not.toHaveBeenCalled();
     act(() => vi.advanceTimersByTime(1));
+    expect(map.stop).toHaveBeenCalledBefore(map.fitBounds);
     expect(map.fitBounds).toHaveBeenCalledOnce();
     expect(transition).toHaveBeenLastCalledWith(1, "flight");
     act(() => vi.advanceTimersByTime(1000));
@@ -327,10 +394,11 @@ describe("Near Me camera lifecycle", () => {
     const { map, transition, events } = setup();
     act(() => vi.advanceTimersByTime(200));
     expect(transition).not.toHaveBeenCalledWith(1, "settled");
+    map.stop.mockClear();
     act(() => vi.advanceTimersByTime(1501));
     expect(map.stop).toHaveBeenCalledOnce();
     expect(transition.mock.calls.filter((call) => call[1] === "settled")).toHaveLength(1);
-    expect(events.size).toBe(0);
+    expect(events.has("moveend")).toBe(false);
   });
   it("cancels delayed travel on manual interaction", () => {
     const { map, container, transition } = setup();
@@ -345,6 +413,7 @@ describe("Near Me camera lifecycle", () => {
     expect(map.fitBounds).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ duration: 0, bearing: 0 }),
+      { forVisitor: true },
     );
     expect(transition).toHaveBeenLastCalledWith(1, "settled");
   });

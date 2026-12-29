@@ -13,26 +13,64 @@ import {
 import { REGIONS } from "../lib/regions";
 import demoTimeline from "../lib/demo-timeline.json";
 import type { HistoryPoint, Snapshot, Station } from "../lib/types";
-import { fetchWaqiSnapshot, hasWaqiToken, waqiUnavailable, WAQI_HISTORY_REASON } from "./waqi";
+import {
+  fetchWaqiSnapshot,
+  hasWaqiToken,
+  waqiUnavailable,
+  WAQI_HISTORY_REASON,
+  WAQI_HYDRATION_BUDGET_MS,
+} from "./waqi";
 import { createAdmissionBudget } from "./admission";
+import { dataMode } from "./data-mode";
 
-let pendingSnapshot: Promise<Snapshot> | undefined;
+/** A little longer than a load gives itself, so that this ends only a load that is stuck. */
+const LOAD_LIMIT_MS = WAQI_HYDRATION_BUDGET_MS + 5_000;
+let pendingLoad: { snapshot: Promise<Snapshot>; startedAt: number } | undefined;
 const admitLiveRequest = createAdmissionBudget();
 export async function loadSnapshot(at?: string): Promise<Snapshot> {
-  if (process.env.DATA_MODE !== "live") return getSnapshot(at);
+  if (dataMode() !== "live") return getSnapshot(at);
   if (at !== undefined) throw new DataError(WAQI_HISTORY_REASON, 503);
-  if (!pendingSnapshot) {
+  if (!pendingLoad || Date.now() - pendingLoad.startedAt >= LOAD_LIMIT_MS) {
     if (!hasWaqiToken()) return fetchWaqiSnapshot();
     if (!admitLiveRequest())
       return waqiUnavailable(
         new Date().toISOString(),
         "Live request budget reached for this server process (six requests per minute). Try again after the current window expires.",
       );
-    pendingSnapshot = fetchWaqiSnapshot().finally(() => {
-      pendingSnapshot = undefined;
-    });
+    const load = {
+      startedAt: Date.now(),
+      snapshot: fetchWaqiSnapshot().finally(() => {
+        if (pendingLoad === load) pendingLoad = undefined;
+      }),
+    };
+    pendingLoad = load;
   }
-  return pendingSnapshot;
+  return withinLimit(pendingLoad);
+}
+
+/**
+ * On Cloudflare Workers the timers and requests of a load belong to the visitor who started it, and
+ * may stop when that visitor leaves. Everyone who shares the load therefore has a timer of their own.
+ */
+async function withinLimit({ snapshot, startedAt }: NonNullable<typeof pendingLoad>) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stuck = new Promise<Snapshot>((resolve) => {
+    timer = setTimeout(
+      () =>
+        resolve(
+          waqiUnavailable(
+            new Date().toISOString(),
+            "WAQI request cancelled or hydration deadline reached. No demo readings are substituted.",
+          ),
+        ),
+      startedAt + LOAD_LIMIT_MS - Date.now(),
+    );
+  });
+  try {
+    return await Promise.race([snapshot, stuck]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export class DataError extends Error {
@@ -54,14 +92,15 @@ function coveredTimestamp(value: string): string {
   return new Date(time).toISOString();
 }
 
-export function getSnapshot(asOf?: string, mode = process.env.DATA_MODE): Snapshot {
+export function getSnapshot(asOf?: string, configured = process.env.DATA_MODE): Snapshot {
+  const mode = dataMode(configured);
   if (mode !== "demo") {
     return {
-      mode: mode === "live" ? "live" : "unconfigured",
+      mode,
       status: mode === "live" ? "unavailable" : "configuration",
       message:
         mode === "live"
-          ? "Live provider unavailable. No authorised live integration is configured."
+          ? "Data source unavailable."
           : "Set DATA_MODE=demo to view clearly labelled synthetic data.",
       asOf: new Date().toISOString(),
       sourceId: "unconfigured",
@@ -92,7 +131,7 @@ export function getSnapshot(asOf?: string, mode = process.env.DATA_MODE): Snapsh
 }
 
 export function getTimeline() {
-  if (process.env.DATA_MODE !== "demo") throw new DataError(WAQI_HISTORY_REASON, 503);
+  if (dataMode() !== "demo") throw new DataError(WAQI_HISTORY_REASON, 503);
   return demoTimeline;
 }
 
@@ -113,7 +152,7 @@ export const historyQuerySchema = z.object({
 });
 
 export function getHistory(stationId: string, start: string, end: string): StationHistory {
-  if (process.env.DATA_MODE !== "demo") throw new DataError(WAQI_HISTORY_REASON, 503);
+  if (dataMode() !== "demo") throw new DataError(WAQI_HISTORY_REASON, 503);
   if (!historyQuerySchema.safeParse({ stationId, start, end }).success)
     throw new DataError("Provide stationId, start and end with explicit ISO timezones.", 400);
   const normalizedStart = coveredTimestamp(start);

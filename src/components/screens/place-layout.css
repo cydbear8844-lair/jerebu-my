@@ -1,0 +1,125 @@
+.place-page {
+  --place-top: calc(var(--bar-h) + clamp(8px, 2.5svh, 40px));
+  container: place / inline-size;
+  /* The sky runs up behind the top bar. */
+  margin-top: calc(var(--bar-h) * -1);
+}
+.place-page .sky-stage {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0;
+  padding: var(--place-top) 0 0;
+}
+.place-page :is(.place-swiper, .place-still) {
+  flex: 1;
+  /* Text stays above the hills. The controls lie on them, with a background of their own. */
+  padding-bottom: calc(var(--land-h) + 8px);
+}
+/* The dots take two rows here, which can be higher than the hills. The pause stands before them. */
+@container place (max-width: 355.98px) {
+  .place-page .place-swiper {
+    padding-bottom: max(var(--land-h) + 8px, 128px);
+  }
+  .place-swiper:has(.place-controls) ~ .sky-motion {
+    bottom: calc(var(--tile-overlap) + 30px);
+  }
+}
+/* The dots and arrows need the whole width here, so the pause stands above them. */
+@container place (min-width: 356px) and (max-width: 639.98px) {
+  .place-page .place-swiper:has(~ .sky-motion) {
+    padding-bottom: max(var(--land-h) + 8px, 132px);
+  }
+  .place-swiper:has(.place-controls) ~ .sky-motion {
+    bottom: calc(var(--tile-overlap) + 60px);
+  }
+}
+@container place (min-width: 640px) {
+  .place-page .sky-motion {
+    right: max(var(--gutter), env(safe-area-inset-right));
+    left: auto;
+  }
+}
+@media (max-width: 639.98px) {
+  .place-page .sky-action {
+    margin-top: 0.75rem;
+  }
+}
+
+.place-tiles {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: stretch;
+  /* The first tile lies on the foot of the hills. */
+  margin-top: calc(var(--tile-overlap) * -1);
+  padding: 0 max(12px, env(safe-area-inset-right)) 32px max(12px, env(safe-area-inset-left));
+}
+.place-tiles > * {
+  grid-column: 1 / -1;
+}
+.place-layout:has(+ .place-below) .place-tiles {
+  padding-bottom: 0;
+}
+.place-below {
+  padding: 12px max(12px, env(safe-area-inset-right)) 32px max(12px, env(safe-area-inset-left));
+}
+/* In half a narrower row the wind needs more lines than its tile keeps room for. */
+@container place (min-width: 28rem) {
+  .place-tiles > .tile-wind:has(+ .tile-clearest),
+  .place-tiles > .tile-wind + .tile-clearest,
+  .place-tiles > .tile-range,
+  .place-tiles > .tile-range + .tile-wind {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 640px) {
+  .place-tiles {
+    gap: 16px;
+    padding-inline: var(--gutter);
+  }
+  .place-below {
+    padding: 16px var(--gutter) 32px;
+  }
+}
+/* Not with large text, which needs the whole width: the tiles then stay below the reading. */
+@media (min-width: 1024px) {
+  @container place (min-width: 60rem) {
+    .place-layout,
+    .place-below {
+      --side: max(var(--gutter), (100% - 90rem) / 2);
+    }
+    .place-layout {
+      --tiles-w: min(47%, 43rem);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--tiles-w) var(--side);
+      align-items: start;
+    }
+    .place-page .sky-stage {
+      grid-area: 1 / 1 / 2 / -1;
+    }
+    /* The reading stays in view while the tiles scroll over the sky, if all of it fits. */
+    .place-page .sky-stage[data-fits="true"] {
+      position: sticky;
+      top: 0;
+    }
+    .place-page :is(.place-swiper, .place-still) {
+      margin-inline: var(--side) calc(var(--side) + var(--tiles-w) + 40px);
+    }
+    .place-page .sky-copy {
+      padding-inline: 0;
+    }
+    .place-page .sky-motion {
+      right: calc(var(--side) + var(--tiles-w) + 40px);
+    }
+    .place-tiles {
+      grid-area: 1 / 2 / 2 / 3;
+      margin-top: 0;
+      padding: var(--place-top) 0 40px;
+    }
+    .place-below {
+      padding: 16px var(--side) 40px;
+    }
+  }
+}

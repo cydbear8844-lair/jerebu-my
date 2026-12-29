@@ -1,0 +1,469 @@
+.map-page {
+  line-height: 1.45;
+}
+/* A finger that starts here, or on the cards that show below the map, scrolls the page. */
+.map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 16px;
+  min-height: 48px;
+  padding: 4px max(var(--gutter), env(safe-area-inset-right)) 8px
+    max(var(--gutter), env(safe-area-inset-left));
+}
+.map-head h1 {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.map-demo {
+  padding: 2px 10px;
+  background: var(--tile);
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.map-head [data-testid="map-time"] {
+  font-size: 0.9375rem;
+}
+
+/* The rest of the window, less a strip that shows there is more below. The least height leaves room
+   for all 16 names. */
+.map-page {
+  --map-head: 48px;
+}
+.map-stage {
+  container: map-stage / inline-size;
+  position: relative;
+  /* A panel slides in from beyond the edge. */
+  overflow-x: clip;
+  /* More with enlarged text, whose tools are taller. */
+  --least: max(432px, min(27rem, 640px));
+  --stage: max(
+    var(--least),
+    calc(100dvh - var(--bar-h) - var(--bottom-h) - var(--map-head) - 40px)
+  );
+  height: var(--stage);
+}
+@media (max-width: 480px) {
+  /* The time goes under the title. */
+  .map-page:has(.map-demo) {
+    --map-head: 68px;
+  }
+}
+/* The row of levels, see map-key.css. */
+@media (max-width: 1023.98px) {
+  .map-page:has(.map-key) {
+    --map-head: 100px;
+  }
+}
+@media (max-width: 480px) {
+  .map-page:has(.map-key):has(.map-demo) {
+    --map-head: 120px;
+  }
+}
+@media (min-width: 1024px) {
+  .map-page:has(.map-key) {
+    --map-head: 56px;
+  }
+  /* Beside the words of the demo there is room for it only on a wide screen. */
+  .map-page:has(.map-key):has(.map-demo) {
+    --map-head: 100px;
+  }
+  .map-stage {
+    --stage: max(var(--least), calc(100dvh - var(--bar-h) - var(--map-head) - 40px));
+  }
+}
+@media (min-width: 1440px) {
+  .map-page:has(.map-key):has(.map-demo) {
+    --map-head: 56px;
+  }
+}
+
+.map-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 14px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.map-button:hover {
+  background: var(--page);
+}
+.map-button:active {
+  background: var(--line);
+}
+.map-button:is(:disabled, [aria-disabled="true"]) {
+  color: var(--soft);
+  cursor: not-allowed;
+  opacity: 1;
+}
+.map-button:is([aria-expanded="true"], [aria-pressed="true"]) {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.map-button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  stroke-width: 2;
+}
+.map-page :is(button, a, select, summary, input, h2):focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: -4px;
+}
+.map-page :is(.map-card, .playback-timeline) :is(button, a, summary):focus-visible,
+.map-details:focus-visible {
+  outline-offset: 2px;
+}
+
+.map-tools {
+  position: absolute;
+  bottom: calc(1.25rem + 12px);
+  left: 12px;
+  z-index: 5;
+  display: flex;
+  gap: 8px;
+}
+/* Open settings lie over a panel. */
+.map-tools:has([open]) {
+  z-index: 7;
+}
+.map-find,
+.wind-tools {
+  display: flex;
+  gap: 8px;
+}
+
+/* Near me has the longer words, which go over two lines. */
+.map-find > :not(.near-me-button) {
+  flex: none;
+}
+
+.map-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  width: min(22.5rem, 45%);
+  max-height: calc(100% - 1.25rem - 24px);
+  padding: 8px 18px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--tile);
+  border: 1px solid var(--soft);
+  border-radius: 18px;
+  overflow-wrap: break-word;
+  animation: map-panel-in var(--motion-panel) var(--motion-ease);
+}
+@keyframes map-panel-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+/* The zoom buttons stay clear of a panel at the side. */
+.map-stage[data-panel] .map-controls {
+  right: calc(min(22.5rem, 45%) + 24px);
+}
+.map-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.map-panel h2 {
+  min-width: 0;
+  padding: 4px 6px;
+  margin-left: -6px;
+  border-radius: 8px;
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.map-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.map-close:hover {
+  background: var(--page);
+}
+.map-close:active {
+  background: var(--line);
+}
+.map-close svg {
+  width: 1.375rem;
+  height: 1.375rem;
+  stroke-width: 2;
+}
+.map-panel-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em;
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.map-panel-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.map-panel-value strong {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+.map-panel-value .place-swatch {
+  align-self: center;
+  transform: none;
+}
+.map-details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 20px;
+  background: var(--ink);
+  color: var(--tile);
+  border-radius: 12px;
+  font-weight: 600;
+}
+.map-details:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.map-details:active {
+  transform: translateY(1px);
+}
+
+.map-panel ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.map-panel .place-main {
+  width: 100%;
+}
+.map-panel .place-main[aria-current] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+/* What finds another place waits until an open panel is closed. Near me is one of those itself, and
+   its card can ask for another try or for a place from the list. */
+@container map-stage (max-width: 59.99rem) {
+  .map-stage[data-panel] .map-views,
+  .map-stage[data-panel]:not([data-panel="near-me"]) .map-find {
+    display: none;
+  }
+}
+/* Beside a panel the tools go over a second row rather than under the zoom buttons. */
+@container map-stage (min-width: 48rem) {
+  .map-stage[data-panel] .map-tools {
+    flex-wrap: wrap;
+    max-width: calc(100% - min(22.5rem, 45%) - 90px);
+  }
+}
+
+/* A narrow map: panels come from the bottom, and the tools stand in two rows. */
+@container map-stage (max-width: 47.99rem) {
+  .map-stage > * {
+    --above-credit: calc(1.25rem + 8px);
+  }
+  .map-tools {
+    bottom: var(--above-credit);
+    left: 8px;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: calc(100% - 68px);
+  }
+  .map-panel {
+    top: auto;
+    right: 8px;
+    bottom: var(--above-credit);
+    left: 8px;
+    width: auto;
+    /* Leaves the zoom buttons above it free. */
+    max-height: min(60%, calc(100% - var(--above-credit) - 150px));
+    padding: 4px 16px 16px;
+    animation-name: map-panel-up;
+  }
+  .map-panel-list {
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  .map-panel-reading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 16px;
+  }
+  /* Above an open panel. */
+  .map-stage[data-panel] .map-tools {
+    top: 8px;
+    bottom: auto;
+  }
+  .map-stage[data-panel] .map-controls {
+    top: 8px;
+    right: 8px;
+    bottom: auto;
+  }
+  .map-stage[data-panel="list"] :is(.map-shell, .map-tools) {
+    visibility: hidden;
+  }
+}
+/* Enlarged text on a phone, where the credit takes two or three lines. */
+@container map-stage (max-width: 19rem) {
+  .map-stage > * {
+    --above-credit: calc(2.25rem + 8px);
+  }
+  .map-find,
+  .wind-tools {
+    flex-wrap: wrap;
+  }
+  /* The tools that the card of Near me speaks of stay above it. */
+  .map-stage[data-panel="near-me"] .wind-tools {
+    display: none;
+  }
+  .map-stage[data-panel="near-me"] .map-panel {
+    max-height: calc(100% - var(--above-credit) - 200px);
+  }
+}
+@container map-stage (max-width: 10.5rem) {
+  .map-stage > * {
+    --above-credit: calc(3.15rem + 8px);
+  }
+}
+@keyframes map-panel-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* Without a map, the list is the page. */
+.map-without {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  max-width: calc(46rem + 2 * var(--gutter));
+  padding: 16px var(--gutter) 0;
+}
+.map-failure {
+  max-width: 46rem;
+  margin: 8px var(--gutter) 0;
+  padding: 14px 18px;
+  background: var(--tile);
+  border: 1px solid var(--soft);
+  border-radius: 18px;
+}
+.map-without .map-panel {
+  position: static;
+  width: 100%;
+  max-height: none;
+}
+
+.map-below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 14px max(var(--gutter), env(safe-area-inset-right), calc((100% - 90rem) / 2)) 48px
+    max(var(--gutter), env(safe-area-inset-left), calc((100% - 90rem) / 2));
+}
+.map-card {
+  flex: 1 1 26rem;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px 18px 18px;
+  background: var(--tile);
+  border-radius: 18px;
+  overflow-wrap: break-word;
+}
+.map-card p {
+  max-width: 46rem;
+}
+.map-card h2 {
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.map-card a {
+  color: var(--link);
+}
+.map-legend-levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+  gap: 10px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-legend-levels li {
+  display: flex;
+  gap: 10px;
+  line-height: 1.3;
+}
+.map-legend-levels small {
+  display: block;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.map-legend-swatch {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 1px solid;
+  border-radius: 6px;
+}
+.map-source-refresh:has([role="status"]:not(:empty)) {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.map-below > .playback-timeline {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-panel {
+    animation: none;
+  }
+}

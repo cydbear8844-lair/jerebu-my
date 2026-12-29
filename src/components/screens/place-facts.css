@@ -1,0 +1,89 @@
+/* The rows of a list of places. Each row answers to its own width, in rem, so that enlarged text
+   gets the roomy layout. */
+.place-row {
+  container: row / inline-size;
+  break-inside: avoid;
+  padding-block: 3px;
+}
+.place-main {
+  grid-area: main;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+/* Only a place that can be chosen is a button, and it looks like one. */
+button.place-main {
+  background: var(--page);
+  border-color: var(--soft);
+  cursor: pointer;
+}
+button.place-main:hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--page) 70%, var(--line));
+}
+button.place-main:active {
+  transform: translateY(1px);
+}
+button.place-main:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.place-name {
+  grid-column: 1;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.place-value {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: baseline;
+  color: var(--soft);
+  font-size: 0.875rem;
+  text-align: right;
+  white-space: nowrap;
+}
+.place-value strong {
+  color: var(--ink);
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.place-word {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 1rem;
+}
+/* The outline keeps the pale levels visible on a light tile. */
+.place-swatch {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--level);
+  border: 1px solid var(--soft);
+  border-radius: 4px;
+  transform: translateY(1px);
+}
+
+/* Short on room, the value goes under the name, so that a long name keeps its width. */
+@container row (max-width: 13.99rem) {
+  .place-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .place-value {
+    grid-column: 1;
+    grid-row: auto;
+    text-align: left;
+  }
+}

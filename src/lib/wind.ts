@@ -1,4 +1,6 @@
 import { DEMO_CLOCK, DEMO_START, HOUR_MS } from "./demo-time";
+import type { Theme } from "./levels";
+import { mixColor } from "./map-colors";
 
 export interface WindVector {
   u: number;
@@ -28,13 +30,23 @@ export interface WindField {
   attribution: { name: string; url: string }[];
 }
 
-export const WIND_COLOR_STOPS = [
-  [0, "#48a7d7"],
-  [10, "#69d9cd"],
-  [20, "#c9e78c"],
-  [40, "#f4b860"],
-  [60, "#ef7479"],
-] as const;
+/** The speeds are the same in both themes. The light colours are darker, to show on a light map. */
+export const WIND_COLOR_STOPS: Record<Theme, readonly (readonly [kmh: number, color: string])[]> = {
+  light: [
+    [0, "#1f6c9c"],
+    [10, "#0b766c"],
+    [20, "#4c7000"],
+    [40, "#955200"],
+    [60, "#b0252f"],
+  ],
+  dark: [
+    [0, "#48a7d7"],
+    [10, "#69d9cd"],
+    [20, "#c9e78c"],
+    [40, "#f4b860"],
+    [60, "#ef7479"],
+  ],
+};
 
 export function windVectorFrom(
   speedKmh: number | null,
@@ -112,25 +124,14 @@ export function sampleWind(field: WindField, lng: number, lat: number): WindVect
   };
 }
 
-export function windColor(speedKmh: number): string {
+export function windColor(speedKmh: number, theme: Theme): string {
+  const stops = WIND_COLOR_STOPS[theme];
   const speed = Math.max(0, Math.min(60, Number.isFinite(speedKmh) ? speedKmh : 0));
-  const upper = WIND_COLOR_STOPS.findIndex(([value]) => value >= speed);
-  if (upper <= 0) return WIND_COLOR_STOPS[0][1];
-  const [low, from] = WIND_COLOR_STOPS[upper - 1];
-  const [high, to] = WIND_COLOR_STOPS[upper];
-  const fraction = (speed - low) / (high - low);
-  return (
-    "#" +
-    [1, 3, 5]
-      .map((offset) => {
-        const a = parseInt(from.slice(offset, offset + 2), 16);
-        const b = parseInt(to.slice(offset, offset + 2), 16);
-        return Math.round(a + (b - a) * fraction)
-          .toString(16)
-          .padStart(2, "0");
-      })
-      .join("")
-  );
+  const upper = stops.findIndex(([value]) => value >= speed);
+  if (upper <= 0) return stops[0][1];
+  const [low, from] = stops[upper - 1];
+  const [high, to] = stops[upper];
+  return mixColor(from, to, (speed - low) / (high - low));
 }
 
 export function advectWind(

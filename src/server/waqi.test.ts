@@ -490,6 +490,34 @@ describe("WAQI current observations", () => {
       await load(unlimited.fetcher);
       expect(unlimited.requested.slice(-3)).toEqual([901, 902, 903]);
     });
+    it("counts the discovered locations in each region without changing what it requests", async () => {
+      vi.stubEnv("WAQI_MAX_REQUESTS", "45");
+      const { fetcher, requested } = provider([
+        ...list,
+        list[0],
+        { uid: 901, lat: 1.29, lon: 103.85, aqi: "300" },
+      ]);
+      const result = await load(fetcher);
+      expect(result.coverage).toMatchObject({ discovered: 67, received: 44 });
+      expect(result.coverage?.byRegion).toEqual(counts);
+      const queues = Object.keys(counts).map((regionId) => {
+        const ids = located.filter((l) => l.regionId === regionId).map((l) => l.uid);
+        return [...ids.slice(-2).reverse(), ...ids.slice(0, -2)];
+      });
+      const expected = Array.from({ length: 13 }, (_, round) =>
+        queues.flatMap((queue) => queue.slice(round, round + 1)),
+      ).flat();
+      expect(requested).toEqual(expected.slice(0, 44));
+    });
+    it.each([
+      ["no coordinates", { uid: 902, aqi: "300" }],
+      ["an unusable coordinate", { uid: 903, lat: "bad", lon: 101, aqi: "300" }],
+    ])("gives no region counts when a discovered location has %s", async (_, extra) => {
+      const { fetcher } = provider([...list, extra]);
+      const { coverage } = await load(fetcher);
+      expect(coverage).toMatchObject({ discovered: 67 });
+      expect(coverage).not.toHaveProperty("byRegion");
+    });
   });
   it("deduplicates candidates and bounds hydration to 80 with four concurrent requests", async () => {
     let active = 0,

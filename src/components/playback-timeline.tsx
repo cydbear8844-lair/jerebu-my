@@ -102,7 +102,7 @@ export function PlaybackTimeline({ playback: p }: { playback: SnapshotPlayback }
       >
         <div
           className="playback-time-marker"
-          style={{ left: `clamp(92px, ${fraction * 100}%, calc(100% - 92px))` }}
+          style={{ left: `clamp(min(5.75rem, 50%), ${fraction * 100}%, max(100% - 5.75rem, 50%))` }}
         >
           <span>
             {p.busy
@@ -120,14 +120,14 @@ export function PlaybackTimeline({ playback: p }: { playback: SnapshotPlayback }
         </div>
         <div className="playback-playhead" aria-hidden="true" />
         <div className="playback-availability" aria-hidden="true">
-          {slots.map((at) => (
-            <span
-              key={at}
-              className={
-                !p.availability ? "unknown" : (available.get(at) ?? 0) > 0 ? "available" : "gap"
-              }
-            />
-          ))}
+          {slots.map((at) => {
+            const state = !p.availability
+              ? "unknown"
+              : (available.get(at) ?? 0) > 0
+                ? "available"
+                : "gap";
+            return <span key={at} className={state} data-testid={`hour-${state}`} />;
+          })}
         </div>
         <input
           type="range"

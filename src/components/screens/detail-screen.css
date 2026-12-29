@@ -1,0 +1,22 @@
+.sky-address {
+  flex-basis: 100%;
+}
+.sky-address label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.sky-address input {
+  width: 100%;
+  max-width: 34rem;
+  min-height: 48px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.sky-address input:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}

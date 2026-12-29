@@ -1,37 +1,51 @@
-import type { Metadata } from "next";
-import "@fontsource/barlow-condensed/500.css";
-import "@fontsource/barlow-condensed/600.css";
-import "@fontsource/barlow-condensed/700.css";
+import type { Metadata, Viewport } from "next";
+import "@fontsource/barlow/600.css";
+import "@fontsource/barlow/700.css";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
-import "maplibre-gl/dist/maplibre-gl.css";
+import "./tokens.css";
 import "./globals.css";
-import "./ui-refinement.css";
-import "@/components/wind/wind.css";
-import { AppHeader } from "@/components/app-header";
-import { AppFooter } from "@/components/app-footer";
-import { TerritoryWorkspace } from "@/components/territory-workspace";
+import "@/components/press.css";
+import { AppShell } from "@/components/shell/app-shell";
+import { BEFORE_PAINT } from "@/components/shell/before-paint";
+import { dictionary } from "@/lib/i18n";
+import { dataMode } from "@/server/data-mode";
+import { guessRegion } from "@/server/location-guess";
 import { getRequestSnapshot } from "@/server/request-snapshot";
-import { projectSupportAvailable } from "@/lib/project-info";
+import { windStartsOn } from "@/server/wind-start";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: { default: "Malaysia air quality | JEREBU / MY", template: "%s | JEREBU / MY" },
+  title: { default: `${dictionary.en.siteTitle} | JEREBU / MY`, template: "%s | JEREBU / MY" },
   description:
-    "Explore Malaysia's regions, source-labelled air-quality observations and explicit demo history, with licensed administrative boundaries.",
+    "Air-quality readings for Malaysia's states and federal territories, in English and Malay. Not official IPU readings.",
   robots: { index: false, follow: false },
 };
 
+// Lets the bottom bar and the page keep clear of rounded corners and the home indicator.
+export const viewport: Viewport = { viewportFit: "cover" };
+
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const snapshot = await getRequestSnapshot();
+  const guess = await guessRegion();
+  // Not awaited, so the page goes out first and the readings stream into it.
+  const promise = getRequestSnapshot();
+  const mode = dataMode();
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <body>
-        <AppHeader snapshot={snapshot} />
-        <TerritoryWorkspace initial={snapshot}>{children}</TerritoryWorkspace>
-        <AppFooter supportAvailable={projectSupportAvailable(snapshot.mode)} />
+    <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: BEFORE_PAINT }} />
+      </head>
+      <body className="shell-body">
+        <noscript>
+          <p className="shell-noscript">
+            {dictionary.en.needsJavaScript} <span lang="ms">{dictionary.bm.needsJavaScript}</span>
+          </p>
+        </noscript>
+        <AppShell promise={promise} guess={guess} mode={mode} windStart={windStartsOn(mode)}>
+          {children}
+        </AppShell>
       </body>
     </html>
   );

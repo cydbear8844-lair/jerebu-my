@@ -9,7 +9,6 @@ export type WindPreferences = {
   mode: WindMode;
   source: "demo" | "open-meteo";
   pattern: DemoWindPattern;
-  paused: boolean;
   opacity: number;
   shading: boolean;
   quality: WindQuality;

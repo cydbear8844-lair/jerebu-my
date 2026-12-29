@@ -1,0 +1,113 @@
+/*
+ * The slider itself is not drawn: the steps under it are. Its handle is as wide as one step, so that
+ * the browser puts it on the step that was pressed.
+ */
+.level-play {
+  position: relative;
+  margin-top: 0.75rem;
+}
+.level-play .level-scale {
+  margin-top: 0;
+}
+.level-slider {
+  appearance: none;
+  position: absolute;
+  z-index: 1;
+  /* A thumb's height, mostly above the steps, because the button is close below them. */
+  top: -26px;
+  left: 0;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.level-slider::-webkit-slider-runnable-track {
+  height: 44px;
+  background: none;
+}
+.level-slider::-moz-range-track {
+  height: 44px;
+  background: none;
+}
+.level-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: calc(100cqi / var(--steps));
+  height: 44px;
+  background: none;
+  border: 0;
+}
+.level-slider::-moz-range-thumb {
+  width: calc(100cqi / var(--steps));
+  height: 44px;
+  background: none;
+  border: 0;
+}
+.level-slider:focus-visible {
+  outline: none;
+}
+.level-slider:focus-visible + .level-scale {
+  outline: 3px solid var(--ink);
+  outline-offset: 5px;
+  border-radius: 2px;
+}
+.level-play .level-step {
+  transition: transform 0.15s;
+}
+.level-slider:hover + .level-scale .level-step {
+  transform: scaleY(1.4);
+}
+.level-slider:active + .level-scale .level-step {
+  transform: scaleY(1.7);
+}
+/* Not a second handle: the marker stays at the reading. */
+.level-step[data-chosen] {
+  z-index: 1;
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+.level-note {
+  position: relative;
+  margin-top: 8px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.level-back {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 0 12px 0 0;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.level-back:hover {
+  text-decoration-thickness: 3px;
+}
+.level-back:active {
+  transform: translateY(1px);
+}
+/* Round the words only, because the button reaches over the line below. */
+.sky-copy .level-back:focus-visible {
+  outline: none;
+}
+.level-back:focus-visible span {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+[data-behind] {
+  visibility: hidden;
+}

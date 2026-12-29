@@ -1,256 +1,182 @@
-.wind-toolbar {
-  background: var(--surface-panel);
-  border-bottom: 1px solid var(--border-muted);
-  padding: 6px 20px;
-  position: relative;
-  z-index: 8;
-}
-.overview-workspace:has(.wind-toolbar) {
-  height: auto;
-  max-height: none;
-}
-.overview-workspace .map-column:has(.wind-toolbar) {
-  height: auto;
-}
-.map-column:has(.wind-toolbar) .map-stage {
-  flex: none;
-  height: 560px;
-}
-@media (min-width: 701px) {
-  /* The rest of the first screen takes about 480px, so the map and its legend both fit. */
-  .overview-page:not(.region-is-open) .map-column:has(.wind-toolbar) .map-stage {
-    height: clamp(400px, calc(100dvh - 480px), 640px);
-  }
-  /* The map column sets the row height; the region list scrolls inside it. */
-  .overview-page:not(.region-is-open) .region-rail {
-    height: 0;
-    min-height: 100%;
-  }
-}
-.wind-control-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.wind-control-row label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-}
-.wind-toolbar select {
-  color: var(--text-primary);
-  background: var(--surface-base);
-  border: 1px solid var(--border-muted);
-  min-height: 44px;
-  padding: 8px 10px;
+.wind-tools {
   max-width: 100%;
-  font-size: 14px;
 }
-.wind-control-row .button {
-  min-height: 44px;
-  font-size: 13px;
+.wind-tools > select {
+  min-width: 0;
+  padding-right: 30px;
 }
 .wind-settings {
-  margin-left: auto;
-  position: relative;
+  position: static;
 }
 .wind-settings summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  cursor: pointer;
-  font-size: 13px;
+  list-style: none;
 }
+.wind-settings summary::-webkit-details-marker {
+  display: none;
+}
+.wind-settings[open] summary {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+/* Above the tools, over the map. */
 .wind-settings-panel {
   position: absolute;
-  right: 0;
-  top: calc(100% + 8px);
-  width: min(300px, 80vw);
-  background: #162124;
-  padding: 18px;
-  border: 1px solid var(--border-muted);
-  box-shadow: 0 14px 28px #0008;
-  z-index: 30;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 8;
+  display: grid;
+  gap: 14px;
+  width: min(20rem, calc(100cqi - 24px));
+  max-height: min(32rem, calc(var(--stage) - 8.75rem));
+  padding: 16px;
+  overflow-y: auto;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 18px;
+  font-size: 0.9375rem;
 }
 .wind-settings-panel label {
   display: grid;
-  gap: 8px;
-  font-size: 14px;
-  margin-bottom: 16px;
+  gap: 6px;
+}
+.wind-settings-panel select {
+  width: 100%;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
 }
 .wind-settings-panel input[type="range"] {
   width: 100%;
-  accent-color: var(--accent-ui);
+  padding: 0;
+  border: 0;
+  accent-color: var(--link);
 }
 .wind-settings-panel .wind-shading {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.wind-shading input {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  accent-color: var(--link);
 }
 .wind-settings-panel p {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-muted);
+  font-size: 0.875rem;
 }
+.map-note {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(22rem, calc(100cqi - 84px));
+  margin: 0;
+  padding: 8px 14px;
+  background: var(--tile);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font-size: 0.9375rem;
+}
+.wind-sample {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-block: 2px;
+}
+/* Takes no place among the tools. */
+.wind-sample-idle {
+  position: absolute;
+}
+.wind-sample > div {
+  padding-block: 8px;
+}
+.wind-sample p + p {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+/* With a panel at the bottom the tools are at the top, so these open downwards. */
+@container map-stage (max-width: 47.99rem) {
+  .map-stage[data-panel] :is(.wind-settings-panel, .map-note) {
+    top: calc(100% + 8px);
+    bottom: auto;
+  }
+}
+.wind-renderer-error {
+  position: absolute;
+  top: 72px;
+  left: 12px;
+  z-index: 4;
+  max-width: 18rem;
+  margin: 0;
+  padding: 8px 14px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font-size: 0.9375rem;
+}
+
 .wind-status {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  font-size: 12px;
-  margin-top: 12px;
-  color: var(--text-muted);
-}
-.wind-status strong {
-  color: var(--accent-ui);
-  font-weight: 500;
-}
-.wind-resolution,
-.wind-attribution {
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-muted);
-  margin-top: 6px;
-}
-.wind-legend {
-  margin-top: 12px;
-  display: flex;
-  gap: 20px;
-  align-items: start;
-  max-width: 560px;
-  font-size: 13px;
+  gap: 2px 16px;
 }
 .wind-legend strong {
+  display: block;
+  margin-bottom: 6px;
   font-weight: 500;
-  white-space: nowrap;
-}
-.wind-legend > div {
-  flex: 1;
-  min-width: 150px;
 }
 .wind-color-ramp {
-  height: 7px;
-  background: linear-gradient(
-    to right,
-    #48a7d7 0%,
-    #69d9cd 16.6667%,
-    #c9e78c 33.3333%,
-    #f4b860 66.6667%,
-    #ef7479 100%
-  );
+  height: 0.75rem;
+  border-radius: 4px;
 }
 .wind-legend ol {
-  list-style: none;
-  padding: 0;
-  margin: 5px 0 0;
   position: relative;
-  height: 18px;
-  font-variant-numeric: tabular-nums;
+  height: 1.5rem;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
 }
 .wind-legend li {
   position: absolute;
   transform: translateX(-50%);
 }
-.wind-legend li:nth-child(1) {
-  left: 0;
+.wind-legend li:first-child {
   transform: none;
 }
-.wind-legend li:nth-child(2) {
-  left: 16.6667%;
+.wind-legend li:last-child {
+  transform: translateX(-100%);
 }
-.wind-legend li:nth-child(3) {
-  left: 33.3333%;
+.map-wind :is(.wind-resolution, .wind-attribution, .wind-provenance p) {
+  color: var(--soft);
+  font-size: 0.875rem;
 }
-.wind-legend li:nth-child(4) {
-  left: 66.6667%;
-}
-.wind-legend li:nth-child(5) {
-  right: 0;
-  transform: none;
-}
-.wind-provenance {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: 10px;
-  line-height: 1.6;
-}
-.wind-provenance summary {
-  cursor: pointer;
-  min-height: 28px;
-}
-.wind-provenance p {
-  margin-top: 6px;
-}
-.wind-toolbar a {
-  color: var(--accent-ui);
+.wind-attribution a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.wind-inspect-hint {
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--accent-ui);
+.wind-attribution a:hover {
+  text-decoration-thickness: 2px;
 }
-.wind-inspector {
-  display: flex;
-  gap: 8px 16px;
-  flex-wrap: wrap;
-  padding-top: 12px;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+.wind-attribution a:active,
+.wind-provenance summary:active {
+  transform: translateY(1px);
 }
-.wind-inspector small {
-  flex-basis: 100%;
-  color: var(--text-muted);
-  font-size: 12px;
+.wind-provenance summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 11px;
 }
-.wind-renderer-error {
-  position: absolute;
-  top: 100px;
-  left: 20px;
-  z-index: 5;
-  max-width: 280px;
-  font-size: 13px;
-}
-@media (min-width: 1200px) {
-  .region-is-open .wind-toolbar {
-    margin-right: 410px;
-  }
-}
-@media (max-width: 700px) {
-  .map-column:has(.wind-toolbar) .map-stage {
-    height: 480px;
-  }
-  .overview-page:not(.region-is-open) .map-column:has(.wind-toolbar) .map-stage {
-    height: auto;
-  }
-  .wind-toolbar {
-    padding: 8px 12px;
-  }
-  .wind-control-row {
-    gap: 8px;
-  }
-  .wind-control-row > label {
-    flex: 1 1 100%;
-    justify-content: space-between;
-  }
-  .wind-control-row > .button {
-    flex: 1;
-  }
-  .wind-settings {
-    margin-left: 0;
-    flex: 1 1 100%;
-  }
-  .wind-settings-panel {
-    right: 0;
-  }
-  .wind-legend {
-    gap: 12px;
-    font-size: 12px;
-  }
-  .wind-status {
-    line-height: 1.6;
-  }
+.wind-provenance summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }

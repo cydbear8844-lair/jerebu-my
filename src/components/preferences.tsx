@@ -1,43 +1,25 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { read, subscribe, write } from "@/lib/browser-storage";
 import { dictionary, type Language, type TranslationKey } from "@/lib/i18n";
+import { LANGUAGE_KEY } from "@/lib/storage-keys";
+import { visitStore } from "@/lib/visit-store";
 
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback);
-  window.addEventListener("jerebu-preferences", callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener("jerebu-preferences", callback);
-  };
-}
+export { read, subscribe, write };
 
-function read(key: string, fallback: string) {
-  try {
-    return localStorage.getItem(key) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function write(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* Preferences are optional in private or restricted storage. */
-  }
-  window.dispatchEvent(new Event("jerebu-preferences"));
-}
+const languageStore = visitStore(LANGUAGE_KEY);
+const savedStore = visitStore("jerebu-saved");
 
 export function usePreferences() {
   const storedLanguage = useSyncExternalStore(
     subscribe,
-    () => read("jerebu-language", "en"),
+    () => languageStore.read("en"),
     () => "en",
   );
   const storedSaved = useSyncExternalStore(
     subscribe,
-    () => read("jerebu-saved", "[]"),
+    () => savedStore.read("[]"),
     () => "[]",
   );
   const lang: Language = storedLanguage === "bm" ? "bm" : "en";
@@ -45,7 +27,7 @@ export function usePreferences() {
   try {
     const parsed: unknown = JSON.parse(storedSaved);
     if (Array.isArray(parsed))
-      saved = parsed.filter((item): item is string => typeof item === "string");
+      saved = [...new Set(parsed.filter((item): item is string => typeof item === "string"))];
   } catch {
     /* Ignore malformed browser preferences. */
   }
@@ -53,10 +35,9 @@ export function usePreferences() {
     lang,
     saved,
     t: (key: TranslationKey) => dictionary[lang][key],
-    setLanguage: (value: Language) => write("jerebu-language", value),
+    setLanguage: (value: Language) => languageStore.write(value),
     toggleSaved: (id: string) =>
-      write(
-        "jerebu-saved",
+      savedStore.write(
         JSON.stringify(saved.includes(id) ? saved.filter((value) => value !== id) : [...saved, id]),
       ),
   };

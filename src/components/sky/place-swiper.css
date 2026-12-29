@@ -1,0 +1,109 @@
+.place-swiper {
+  container: swiper / inline-size;
+  position: relative;
+  min-width: 0;
+  /* A finger that moves up or down scrolls the page as usual, and two still zoom. */
+  touch-action: pan-y pinch-zoom;
+}
+.place-controls {
+  position: absolute;
+  inset: auto 0 calc(var(--tile-overlap) + 8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.place-dots {
+  display: flex;
+}
+.place-arrow,
+.place-dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+.place-arrow {
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+.place-arrow svg {
+  width: 24px;
+  height: 24px;
+  stroke-width: 2.25;
+}
+.place-arrow:hover {
+  background: var(--page);
+}
+.place-dot:active::before {
+  transform: translateY(1px);
+}
+.place-arrow[aria-disabled="true"] {
+  background: var(--page);
+  color: var(--soft);
+  border-color: transparent;
+  cursor: not-allowed;
+}
+.place-arrow[aria-disabled="true"] svg {
+  opacity: 0.55;
+}
+/* Light with a dark edge, or the reverse, so that a dot shows on hills and haze alike. */
+.place-dot::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  background: var(--tile);
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  transition: width 0.2s;
+}
+.place-dot:hover::before {
+  background: var(--link);
+}
+.place-dot[aria-current]::before {
+  width: 28px;
+  background: var(--ink);
+  border-color: var(--tile);
+}
+/* Two colours, because one of them always stands out from the hills. */
+.place-controls button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 0;
+  box-shadow: 0 0 0 6px var(--tile);
+}
+
+/* Six dots and two arrows need 352 px. Narrower than that, the dots take two rows. */
+@container swiper (max-width: 355.98px) {
+  .place-controls {
+    justify-content: space-between;
+    /* The pause of the page stands before the first arrow. */
+    padding-inline: 72px 20px;
+  }
+  .place-dots {
+    display: grid;
+    grid-template-columns: repeat(3, 44px);
+  }
+}
+@media (min-width: 640px) {
+  .place-controls {
+    justify-content: flex-start;
+    padding-inline: var(--gutter);
+  }
+}
+@media (min-width: 1024px) {
+  @container place (min-width: 60rem) {
+    .place-controls {
+      padding-inline: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .place-dot::before {
+    transition: none;
+  }
+}
