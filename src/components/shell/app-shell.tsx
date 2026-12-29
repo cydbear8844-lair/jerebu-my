@@ -57,7 +57,12 @@ function Readings({ onShown, children }: { onShown(): void; children: ReactNode 
     document.documentElement.removeAttribute("data-language");
     onShown();
   }, [ready, onShown]);
-  return <div className="shell-readings">{children}</div>;
+  // A search result can stay for weeks, so it must not quote a reading.
+  return (
+    <div className="shell-readings" data-nosnippet="">
+      {children}
+    </div>
+  );
 }
 
 /** While this lasts, shell.css fades in the content of the page that a move has just brought. */

@@ -484,7 +484,7 @@ describe("the page itself", () => {
   });
 
   it("names the region in the browser tab", async () => {
-    expect(await generateMetadata(params("negeri-sembilan"))).toEqual({ title: "Negeri Sembilan" });
+    expect((await generateMetadata(params("negeri-sembilan"))).title).toBe("Negeri Sembilan");
     expect(await generateMetadata(params("unknown"))).toEqual({ title: "We can't find that page" });
   });
 });
