@@ -2,8 +2,6 @@ import type { Language } from "./i18n";
 
 /** Malay versions of the messages that the server and the data hooks produce in English. */
 const BM: Record<string, string> = {
-  "Live provider unavailable. No authorised live integration is configured.":
-    "Pembekal langsung tidak tersedia. Tiada sambungan langsung yang dibenarkan telah ditetapkan.",
   "Set DATA_MODE=demo to view clearly labelled synthetic data.":
     "Tetapkan DATA_MODE=demo untuk melihat data sintetik yang dilabel dengan jelas.",
   "Live request budget reached for this server process (six requests per minute). Try again after the current window expires.":
@@ -62,6 +60,7 @@ const BM: Record<string, string> = {
     "Respons angin tidak sepadan dengan masa atau sumber yang dipilih.",
   "Synthetic regular 49 × 25 grid, south-to-north rows; approximately 0.54° spacing":
     "Grid sintetik sekata 49 × 25, baris dari selatan ke utara; jarak kira-kira 0.54°",
+  "JEREBU deterministic synthetic demo": "Demo sintetik JEREBU, sama pada setiap paparan",
   "2° samples (~220 km); native 0.25° (~28 km). Components interpolated; hourly values may be temporally interpolated.":
     "Sampel 2° (~220 km); asal 0.25° (~28 km). Komponen diinterpolasi; nilai setiap jam mungkin diinterpolasi mengikut masa.",
   "Wind unavailable.": "Angin tidak tersedia.",
@@ -74,6 +73,7 @@ const BM_PATTERNS: [RegExp, (...values: string[]) => string][] = [
     /^Wind provider unavailable \(HTTP (\d+)\)\.$/,
     (status) => `Pembekal angin tidak tersedia (HTTP ${status}).`,
   ],
+  [/^Deterministic synthetic \w+ field$/, () => "Medan angin sintetik, sama pada setiap paparan"],
   [
     /^Available demo coverage: (\S+) to (\S+)\.$/,
     (start, end) => `Liputan demo yang tersedia: ${start} hingga ${end}.`,
@@ -94,6 +94,17 @@ const BM_PATTERNS: [RegExp, (...values: string[]) => string][] = [
         .join(" "),
   ],
 ];
+
+/**
+ * Why the readings are unavailable, as the name of a plain sentence for visitors. The messages
+ * themselves name settings and limits that only the site's owner can act on.
+ */
+export function unavailableReason(message: string) {
+  if (/budget reached|rate limit/i.test(message)) return "reasonBusy";
+  if (/DATA_MODE|WAQI_MAX_REQUESTS|WAQI_API_TOKEN|configured credential/.test(message))
+    return "reasonNotSetUp";
+  return "reasonNoAnswer";
+}
 
 /** The message in the chosen language, with the language it is really in when no translation exists. */
 export function serverMessage(

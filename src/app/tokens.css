@@ -1,0 +1,196 @@
+/* Hazy sky tokens. Level colours must match levelColor() in src/lib/levels.ts. */
+:root {
+  --ink: #10222e;
+  --soft: #45565f;
+  --link: #17509a;
+  --tile: #ffffff;
+  --page: #eef3f6;
+  --line: #d3dde3;
+  /* Regions without a level. Must match stationLand in src/lib/map-colors.ts. */
+  --land: #c1d0d8;
+
+  --motion-panel: 260ms;
+  --motion-ease: cubic-bezier(0.22, 0.7, 0.2, 1);
+  /* near-me.tsx reads these. */
+  --motion-camera: 1000ms;
+  --motion-ping: 900ms;
+  --motion-ping-lead: 200ms;
+}
+
+:root[data-theme="dark"] {
+  --ink: #eef4f7;
+  --soft: #b3c1ca;
+  --link: #8ec1ff;
+  --tile: #1b2831;
+  --page: #10191f;
+  --line: #2c3b45;
+  --land: #3d5055;
+}
+
+[data-level="good"] {
+  --level: #55bf87;
+  --fill: #7fd6a6;
+  --sky-top: #74c2ef;
+  --sky-low: #dcf2fb;
+  --disc: #fff8d2;
+  --far: #a9d3e0;
+  --mid: #6db3a4;
+  --near: #2f7f6d;
+  --veil: #fdf3d8;
+}
+
+[data-level="moderate"] {
+  --level: #f2c53c;
+  --fill: #f5cf57;
+  --sky-top: #e9ca78;
+  --sky-low: #fcf0d0;
+  --disc: #fffbe2;
+  --far: #ead9a8;
+  --mid: #c5b27c;
+  --near: #7f7c50;
+  --veil: #fdf3d8;
+}
+
+[data-level="sensitive"] {
+  --level: #ee9a4b;
+  --fill: #f2b06a;
+  --sky-top: #e3b17a;
+  --sky-low: #f8e0c6;
+  --disc: #f7b25c;
+  --far: #e8cba7;
+  --mid: #ccaa83;
+  --near: #8f6e50;
+  --veil: #f7d8bd;
+}
+
+[data-level="unhealthy"] {
+  --level: #e2685b;
+  --fill: #ee8074;
+  --sky-top: #d99a7e;
+  --sky-low: #f4d2bd;
+  --disc: #ee5a3e;
+  --far: #e6bca6;
+  --mid: #d2a08a;
+  --near: #99624f;
+  --veil: #f2cbb5;
+}
+
+[data-level="very-unhealthy"] {
+  --level: #9d70cf;
+  --fill: #b99ae0;
+  --sky-top: #b9a0cf;
+  --sky-low: #e6dbef;
+  --disc: #d0453f;
+  --far: #d3b4bf;
+  --mid: #cfb6c8;
+  --near: #73566f;
+  --veil: #e8d0e0;
+}
+
+[data-level="hazardous"] {
+  --level: #7c3f53;
+  --fill: #c58398;
+  --sky-top: #c79aa6;
+  --sky-low: #ecd7dc;
+  --disc: #a92f3a;
+  --far: #d4a9b3;
+  --mid: #b07d8e;
+  --near: #6e3a4a;
+  --veil: #e9c7cf;
+}
+
+[data-level="none"] {
+  --level: #7b8b95;
+  --fill: #c3ced5;
+  --sky-top: #b9c6cf;
+  --sky-low: #e6ecf0;
+  --disc: transparent;
+  --far: #d2dce2;
+  --mid: #b0bec7;
+  --near: #7b8b95;
+  --veil: #e6ecf0;
+}
+
+:root[data-theme="dark"] [data-level="good"] {
+  --level: #55bf87;
+  --fill: #7fd6a6;
+  --sky-top: #0b1b31;
+  --sky-low: #1f4a66;
+  --disc: #f6eed6;
+  --far: #24506a;
+  --mid: #1a3d4a;
+  --near: #0f272d;
+  --veil: #74603a;
+}
+
+:root[data-theme="dark"] [data-level="moderate"] {
+  --level: #f2c53c;
+  --fill: #f5cf57;
+  --sky-top: #1c1810;
+  --sky-low: #574420;
+  --disc: #f0d58c;
+  --far: #5e4c2b;
+  --mid: #423620;
+  --near: #262013;
+  --veil: #74603a;
+}
+
+:root[data-theme="dark"] [data-level="sensitive"] {
+  --level: #ee9a4b;
+  --fill: #f2b06a;
+  --sky-top: #211410;
+  --sky-low: #5e3a24;
+  --disc: #eca052;
+  --far: #663f2a;
+  --mid: #49301f;
+  --near: #28190f;
+  --veil: #7d5535;
+}
+
+:root[data-theme="dark"] [data-level="unhealthy"] {
+  --level: #e2685b;
+  --fill: #ee8074;
+  --sky-top: #25120f;
+  --sky-low: #633026;
+  --disc: #e4664a;
+  --far: #6b3b2f;
+  --mid: #4a2921;
+  --near: #2a1713;
+  --veil: #874b3b;
+}
+
+:root[data-theme="dark"] [data-level="very-unhealthy"] {
+  --level: #9d70cf;
+  --fill: #b99ae0;
+  --sky-top: #1a1226;
+  --sky-low: #46305f;
+  --disc: #c9473f;
+  --far: #503a6e;
+  --mid: #251b33;
+  --near: #20172f;
+  --veil: #6b4a8a;
+}
+
+:root[data-theme="dark"] [data-level="hazardous"] {
+  --level: #b8788d;
+  --fill: #c58398;
+  --sky-top: #1c0d13;
+  --sky-low: #572a3a;
+  --disc: #b03a45;
+  --far: #693548;
+  --mid: #4a2634;
+  --near: #2a1520;
+  --veil: #7a3f55;
+}
+
+:root[data-theme="dark"] [data-level="none"] {
+  --level: #8b9ba5;
+  --fill: #c3ced5;
+  --sky-top: #141c22;
+  --sky-low: #33424d;
+  --disc: transparent;
+  --far: #3a4a56;
+  --mid: #2a3741;
+  --near: #1a242b;
+  --veil: #4a5a66;
+}

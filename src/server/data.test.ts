@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { getHistory, getSnapshot } from "./data";
+import { dataMode } from "./data-mode";
 import { GET as overview } from "../app/api/overview/route";
 import { GET as history } from "../app/api/history/route";
 
@@ -19,6 +20,17 @@ describe("explicit data mode", () => {
     expect(result.status).not.toBe("available");
     expect(result.summaries).toHaveLength(16);
     expect(result.summaries.every((r) => r.value === null && r.stationCount === null)).toBe(true);
+  });
+  it.each([
+    ["demo", "demo"],
+    ["live", "live"],
+    ["", "unconfigured"],
+    ["mistyped", "unconfigured"],
+    [undefined, "unconfigured"],
+  ])("reads DATA_MODE %s as %s, like the snapshot", (value, expected) => {
+    vi.stubEnv("DATA_MODE", value);
+    expect(dataMode()).toBe(expected);
+    expect(getSnapshot().mode).toBe(expected);
   });
   it("returns compact deterministic fixtures with missing and stale regions", () => {
     const a = getSnapshot(undefined, "demo");

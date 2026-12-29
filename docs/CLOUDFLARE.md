@@ -23,7 +23,9 @@ The build script selects demo mode only while compiling. `wrangler.json` selects
 
 Configure `WAQI_API_TOKEN` as a Production runtime **Secret** in Cloudflare, never as a build variable or `NEXT_PUBLIC` value. The owner authorised public live use on 27 October 2026 while WAQI's clarification about individual, donation-supported use remains pending. This is an operator decision, not provider approval. Keep mandatory attribution, unvalidated/source labels and free access; disable the relevant integration or support function if WAQI rejects the arrangement. Live history remains unavailable.
 
-`WAQI_MAX_REQUESTS=45` bounds actual upstream attempts per snapshot, including discovery and retries, below Cloudflare Free's 50-subrequest limit. Four concurrent hydrations and the existing 20-second deadline remain. The provider's list decides the request order: first the highest listed location in each region, then the second highest in case the first is stale or fails, then the others one per region at a time in ID order, so every listed region is tried before the budget runs out. List values are never displayed. Once the budget is exhausted, completed observations remain available with explicit partial coverage. No missing region is filled from demo data. Without this setting, the existing Node deployment permits at most 162 attempts (discovery plus 80 feeds, each with one retry). The six-snapshot-per-minute admission control is process-local, not a global quota across Worker isolates.
+`WAQI_MAX_REQUESTS=45` bounds actual upstream attempts per snapshot, including discovery and retries, below Cloudflare Free's 50-subrequest limit. Four concurrent hydrations and the existing 20-second deadline remain. Visitors who arrive during a load share it. Each of them waits until at most 25 seconds after its start, and then sees that the readings are unavailable, so a load that stops with the visitor who started it does not hold up the others. The provider's list decides the request order: first the highest listed location in each region, then the second highest in case the first is stale or fails, then the others one per region at a time in ID order, so every listed region is tried before the budget runs out. List values are never displayed. Once the budget is exhausted, completed observations remain available with explicit partial coverage. No missing region is filled from demo data. Without this setting, the existing Node deployment permits at most 162 attempts (discovery plus 80 feeds, each with one retry). The six-snapshot-per-minute admission control is process-local, not a global quota across Worker isolates.
+
+On each full page load the server reads the visitor's country and region code, through `getCloudflareContext()`, to guess a region for Home. The site does not store them. Outside Cloudflare there is no such data, and Home shows Malaysia as a whole until a place is chosen. This has been tested with simulated locations and, in the local Worker preview, with the data that Cloudflare gave for one real connection: confirm it on the real host after a release. The wind tile asks Open-Meteo without a visitor choosing wind, at most 4 requests an hour and 16 a day for each server process.
 
 The server loads licensed boundaries through the Worker's `ASSETS` binding. Node development uses the existing local file. Only this static geography is reused in memory; settled WAQI observations are not cached. A local mocked-provider Worker reproduced the old filesystem `ENOENT` failure before this change; the asset request returned the original 505,497-byte boundary file. Failed or cancelled loads remain failures.
 
@@ -53,9 +55,29 @@ The adapter and Wrangler are pinned to 1.21.2 and 4.176.0. Next.js is at 16.5.3.
 
 The earlier `@node-minify/core` override, which forced patched `glob` 10.5.0 for [CVE-2025-64756](https://github.com/advisories/GHSA-5j98-mcp5-4vw2), was removed with adapter 1.21.2: that release uses `@node-minify/core` 10.5.0, which no longer depends on `glob`.
 
+## Log and the count of wind requests
+
+`wrangler.json` turns on Cloudflare's Workers Logs, to count how often the site asks Open-Meteo for the wind. `invocation_logs: false` leaves out the record of every visit, and `redact_query_string: true` removes the part of an address after the question mark. What stays is what the server writes itself, and its errors, for a limited time that depends on the plan.
+
+The server writes one line for each request that it sends to Open-Meteo, and none for an answer that it still had or a request that it refused:
+
+```json
+{"event":"wind-request","day":"2026-12-28","kind":"forecast","inHour":1,"inDay":1}
+```
+
+`day` is the day of the weather, not of the request. `inHour` and `inDay` count within one server process, so they are not the total of the site.
+
+To count a day: open the Worker in the Cloudflare dashboard, then Observability and Query Builder. Filter `event` = `wind-request`, choose the visualisation Count and a period of 24 hours.
+
+Open-Meteo's free service allows fewer than 10,000 calls a day, and one request of this site counts as 60, so about 160 requests a day are the limit. Under 80 requests a day, `WIND_START` in `wrangler.json` can be set to `on`: the live map then starts with the wind. Above that the site needs a store that all its processes share.
+
+After the first release with this setting, open the first stored line and look for details of a visitor, such as an address or a request header. Cloudflare's documentation does not say whether a line carries them. If it does, set `observability.enabled` to `false` and release again.
+
 ## Verification and rollback
 
 The fixed demo snapshot generates only the latest eligible candidate for each station, then applies the shared source, timestamp and freshness policy. It does not rebuild the 30-day archive on every request. The availability ruler uses `src/lib/demo-timeline.json`, generated from the full synthetic archive with `npm run demo:prepare`. Run that command after changing demo fixtures or freshness rules. Regression tests compare all 721 availability frames with the original calculation and check snapshot equivalence at publication, missing-data and stale boundaries. This precomputation applies only to explicit demo data; it is not a live-data cache.
+
+After any dependency change, run `npx -y npm@10 ci --dry-run --ignore-scripts` and `npx -y npm@latest ci --dry-run --ignore-scripts`. Some npm versions accept an incomplete `package-lock.json` that Cloudflare's install refuses.
 
 Before publishing, run the unit/API suite, lint, formatting, typecheck, geography validation, the Cloudflare build and dry run. Exercise the actual Worker preview, including deep links, API timestamps, history gaps, map assets, wind, station navigation, Near Me, BM/EN and mobile controls. Keep current run evidence separate from historical results; a successful package build alone does not verify a hosted deployment.
 
@@ -68,6 +90,8 @@ Use Cloudflare's deployment rollback controls to restore a previously verified d
 - [OpenNext setup](https://opennext.js.org/cloudflare/get-started)
 - [OpenNext compatibility and Windows support](https://opennext.js.org/cloudflare)
 - [Cloudflare Next.js deployment paths](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/)
+- [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)
+- [Query Builder](https://developers.cloudflare.com/workers/observability/query-builder/)
 - [Worker limits](https://developers.cloudflare.com/workers/platform/limits/)
 - [Runtime and build environment variables](https://opennext.js.org/cloudflare/howtos/env-vars)
 

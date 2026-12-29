@@ -1,40 +1,49 @@
-import { test, expect, type Page } from "@playwright/test";
+import {
+  expect,
+  keepMapPicture,
+  LATEST,
+  listRow,
+  loseContext,
+  mapCanvas,
+  mapReady,
+  nearMeCard,
+  open,
+  openMap,
+  regionPanel,
+  restoreContext,
+  test,
+  type Page,
+} from "./helpers";
 
-async function ready(page: Page) {
-  await page.goto("/");
-  await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
-}
+const wind = (page: Page) => page.getByTestId("wind-canvas");
+const layers = (page: Page) => page.getByRole("combobox", { name: "Map layers", exact: true });
+const visit = (page: Page, name: string) =>
+  page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name, exact: true })
+    .click();
 
-test("wind survives zero-size workspace hiding and resumes on return without bounds errors", async ({
-  page,
-}) => {
+test("wind resumes after a visit to another page without errors", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await ready(page);
-  await page.getByRole("combobox", { name: "Map layers", exact: true }).selectOption("wind");
-  await page.locator(".map-stage").scrollIntoViewIfNeeded();
-  await expect(page.locator(".wind-source-canvas")).toHaveAttribute("data-running", "true");
-  await page
-    .locator("canvas.maplibregl-canvas")
-    .evaluate((e) => (e.dataset.hiddenWorkspaceIdentity = "retained"));
-  for (const route of ["about", "saved"]) {
-    await page.locator(`.app-header a[href="/${route}"]`).first().click();
-    await expect(page).toHaveURL(new RegExp(`/${route}$`));
-    await expect(page.locator(".wind-source-canvas")).toHaveAttribute("data-running", "false");
-    await page.locator('.app-header a[href="/"]').filter({ hasText: "Malaysia overview" }).click();
-    await page.locator(".map-stage").scrollIntoViewIfNeeded();
-    await expect(page.locator(".wind-source-canvas")).toHaveAttribute("data-running", "true");
-    await expect(page.locator("canvas.maplibregl-canvas")).toHaveAttribute(
-      "data-hidden-workspace-identity",
-      "retained",
-    );
+  await openMap(page);
+  await layers(page).selectOption("wind");
+  await expect(wind(page)).toHaveAttribute("data-running", "true");
+  for (const name of ["Places", "Home"]) {
+    await visit(page, name);
+    await expect(page).toHaveURL(name === "Home" ? "/" : "/places");
+    await expect(wind(page)).toHaveCount(0);
+    await visit(page, "Map");
+    await mapReady(page);
+    await expect(layers(page)).toHaveValue("wind");
+    await expect(wind(page)).toHaveCount(1);
+    await expect(wind(page)).toHaveAttribute("data-running", "true");
+    await expect(mapCanvas(page)).toHaveCount(1);
   }
   expect(errors).toEqual([]);
 });
 
-test("mobile selection invalidates a held location and Back closes its portal", async ({
-  page,
-}) => {
+test("mobile selection invalidates a held location and Back closes its panel", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "geolocation", {
@@ -51,109 +60,74 @@ test("mobile selection invalidates a held location and Back closes its portal", 
       },
     });
   });
-  await page.goto("/about");
-  await page.getByRole("link", { name: "Malaysia overview", exact: true }).click();
-  await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
+  await open(page, "/about");
+  await visit(page, "Map");
+  await mapReady(page);
   await page.getByRole("button", { name: "Near me", exact: true }).click();
-  await expect(page.locator(".near-me-button")).toHaveAttribute("data-location-phase", "locating");
-  await page.getByRole("button", { name: "List · 16", exact: true }).click();
-  const territory = page.locator('.region-row[href="/region/labuan"]');
-  await territory.focus();
-  await territory.press("Enter");
-  await expect(page.getByRole("dialog")).toContainText("Labuan");
+  const looking = page.getByRole("button", { name: "Locating… Cancel", exact: true });
+  await expect(looking).toHaveAttribute("data-location-phase", "locating");
+  await (await listRow(page, "Labuan")).press("Enter");
+  await expect(regionPanel(page)).toContainText("Labuan");
   await page.evaluate(
     async () =>
       await (
         window as unknown as { releaseReviewLocation: () => Promise<void> }
       ).releaseReviewLocation(),
   );
-  await expect(page.locator(".near-me-button")).toHaveAttribute("data-location-phase", "idle");
-  await expect(page.locator(".near-me-user")).toHaveCount(0);
-  await page.getByRole("dialog").screenshot({ path: test.info().outputPath("mobile-sheet.png") });
+  const marker = page.getByRole("img", { name: "Your approximate location" });
+  await expect(regionPanel(page)).toContainText("Labuan");
+  await expect(nearMeCard(page)).toHaveCount(0);
+  await expect(marker).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(territory).toBeFocused();
-  await territory.press("Enter");
+  await expect(regionPanel(page)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "List", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Near me", exact: true })).toHaveAttribute(
+    "data-location-phase",
+    "idle",
+  );
+  await expect(marker).toHaveCount(0);
+  await (await listRow(page, "Labuan")).press("Enter");
+  await expect(regionPanel(page)).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/\/map$/);
+  await expect(regionPanel(page)).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(/\/about$/);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(await page.evaluate(() => Boolean(document.activeElement?.closest("[hidden]")))).toBe(
-    false,
-  );
-  await page.screenshot({ path: test.info().outputPath("after-back.png") });
+  // Nothing hidden keeps the focus.
+  expect(
+    await page.evaluate(() =>
+      document.activeElement!.checkVisibility({ visibilityProperty: true }),
+    ),
+  ).toBe(true);
   await page.goForward();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-});
-
-test("saved station from an omitted catalogue remains removable", async ({ page }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem("jerebu-saved", JSON.stringify(["waqi-9999"])),
-  );
-  await page.goto("/saved");
-  const item = page.locator(".saved-item");
-  await expect(item).toContainText("waqi-9999");
-  await expect(item).toContainText("Unavailable in the current station catalogue");
-  await expect(item.getByRole("link")).toHaveAttribute("href", "/station/waqi-9999");
-  await item.getByRole("button", { name: "Remove saved location: waqi-9999" }).click();
-  await expect(item).toHaveCount(0);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("jerebu-saved")!))).toEqual([]);
+  await mapReady(page);
+  await expect(regionPanel(page)).toHaveCount(0);
 });
 
 test("BM not-found and footer retain the selected recovery language", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("jerebu-language", "bm"));
-  await page.goto("/region/not-a-region");
+  await open(page, "/region/not-a-region", { language: "bm" });
   await expect(page.locator("html")).toHaveAttribute("lang", "ms");
-  await expect(
-    page.getByRole("heading", { name: "Lokasi itu tiada pada peta ini." }),
-  ).toBeVisible();
-  await expect(page.locator(".app-footer")).toContainText("Peneroka kualiti udara Malaysia");
-  await page.screenshot({ path: test.info().outputPath("bm-recovery.png"), fullPage: true });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Halaman itu tidak ditemui");
+  await expect(page.getByRole("contentinfo")).toContainText("Peneroka kualiti udara Malaysia");
+  await page.getByRole("link", { name: "Pergi ke halaman Utama" }).click();
+  await expect(page.getByTestId("reading")).toBeVisible();
 });
-
-async function loseContext(page: Page) {
-  await page.evaluate(async () => {
-    const canvas = document.querySelector<HTMLCanvasElement>("canvas.maplibregl-canvas")!;
-    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    const extension = gl?.getExtension("WEBGL_lose_context");
-    if (!extension) throw new Error("Real WebGL context-loss extension unavailable");
-    Object.assign(window, { restoreReviewContext: () => extension.restoreContext() });
-    await new Promise<void>((resolve) => {
-      canvas.addEventListener("webglcontextlost", () => resolve(), { once: true });
-      extension.loseContext();
-    });
-  });
-}
-async function restoreContext(page: Page) {
-  await page.evaluate(async () => {
-    const canvas = document.querySelector("canvas.maplibregl-canvas")!;
-    await new Promise<void>((resolve) => {
-      canvas.addEventListener(
-        "webglcontextrestored",
-        () => requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        { once: true },
-      );
-      (window as unknown as { restoreReviewContext: () => void }).restoreReviewContext();
-    });
-  });
-}
 
 for (const mode of ["active", "paused", "reduced"] as const) {
   test(`wind enabled inside the restored event recovers in ${mode} mode`, async ({ page }) => {
     if (mode === "reduced") await page.emulateMedia({ reducedMotion: "reduce" });
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
-    await ready(page);
-    const layers = page.getByRole("combobox", { name: "Map layers", exact: true });
-    await layers.selectOption("wind");
-    await page.locator(".map-stage").scrollIntoViewIfNeeded();
-    const source = page.locator(".wind-source-canvas");
-    await expect(source).toHaveAttribute("data-valid-at", "2026-09-21T04:00:00.000Z");
+    await openMap(page);
+    await layers(page).selectOption("wind");
+    const source = wind(page);
+    await expect(source).toHaveAttribute("data-valid-at", LATEST);
     if (mode === "paused")
-      await page.getByRole("button", { name: "Pause wind animation", exact: true }).click();
+      await page.getByRole("button", { name: "Pause movement", exact: true }).click();
     await loseContext(page);
-    await layers.selectOption("air");
+    await layers(page).selectOption("air");
     await expect(source).toHaveCount(0);
-    await page.evaluate(async () => {
-      const canvas = document.querySelector("canvas.maplibregl-canvas")!;
+    await mapCanvas(page).evaluate(async (canvas) => {
       await new Promise<void>((resolve) => {
         canvas.addEventListener(
           "webglcontextrestored",
@@ -170,10 +144,10 @@ for (const mode of ["active", "paused", "reduced"] as const) {
         (window as unknown as { restoreReviewContext: () => void }).restoreReviewContext();
       });
     });
-    await expect(source).toHaveAttribute("data-valid-at", "2026-09-21T04:00:00.000Z");
+    await expect(source).toHaveAttribute("data-valid-at", LATEST);
     await expect(source).toHaveAttribute("data-running", mode === "active" ? "true" : "false");
-    await expect(page.locator(".wind-renderer-error")).toHaveCount(0);
-    await expect(page.locator("canvas.maplibregl-canvas")).toHaveCount(1);
+    await expect(page.getByText(/^Wind (canvas|renderer)/)).toHaveCount(0);
+    await expect(mapCanvas(page)).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 }
@@ -185,13 +159,12 @@ for (const mode of ["active", "paused", "reduced"] as const) {
     if (mode === "reduced") await page.emulateMedia({ reducedMotion: "reduce" });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    await ready(page);
-    await page.getByRole("combobox", { name: "Map layers", exact: true }).selectOption("wind");
-    await page.locator(".map-stage").scrollIntoViewIfNeeded();
-    const source = page.locator(".wind-source-canvas");
-    await expect(source).toHaveAttribute("data-valid-at", "2026-09-21T04:00:00.000Z");
+    await openMap(page);
+    await layers(page).selectOption("wind");
+    const source = wind(page);
+    await expect(source).toHaveAttribute("data-valid-at", LATEST);
     if (mode === "paused")
-      await page.getByRole("button", { name: "Pause wind animation", exact: true }).click();
+      await page.getByRole("button", { name: "Pause movement", exact: true }).click();
     await expect(source).toHaveAttribute("data-running", mode === "active" ? "true" : "false");
     const before = Number(await source.getAttribute("data-frames"));
     await loseContext(page);
@@ -203,10 +176,7 @@ for (const mode of ["active", "paused", "reduced"] as const) {
         .poll(async () => Number(await source.getAttribute("data-frames")))
         .toBeGreaterThan(before + 2);
     await expect(source).toHaveCount(1);
-    await expect(page.locator("canvas.maplibregl-canvas")).toHaveCount(1);
-    await page
-      .locator(".map-stage")
-      .screenshot({ path: test.info().outputPath(`restored-${mode}.png`) });
+    await expect(mapCanvas(page)).toHaveCount(1);
     expect(errors).toEqual([]);
   });
 }
@@ -214,27 +184,66 @@ for (const mode of ["active", "paused", "reduced"] as const) {
 test("disabling wind while context is lost allows a clean re-enable", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await ready(page);
-  const layers = page.getByRole("combobox", { name: "Map layers", exact: true });
-  await layers.selectOption("wind");
-  await page.locator(".map-stage").scrollIntoViewIfNeeded();
-  await expect(page.locator(".wind-source-canvas")).toHaveAttribute("data-running", "true");
+  await openMap(page);
+  await layers(page).selectOption("wind");
+  await expect(wind(page)).toHaveAttribute("data-running", "true");
   await loseContext(page);
-  await layers.selectOption("air");
-  await expect(page.locator(".wind-source-canvas")).toHaveCount(0);
+  await layers(page).selectOption("air");
+  await expect(wind(page)).toHaveCount(0);
   await restoreContext(page);
-  await layers.selectOption("wind");
-  await expect(page.locator(".wind-source-canvas")).toHaveAttribute("data-running", "true");
+  await layers(page).selectOption("wind");
+  await expect(wind(page)).toHaveAttribute("data-running", "true");
   await expect
-    .poll(async () =>
-      Number(await page.locator(".wind-source-canvas").getAttribute("data-segments")),
-    )
+    .poll(async () => Number(await wind(page).getAttribute("data-segments")))
     .toBeGreaterThan(1000);
-  await page
-    .locator(".map-stage")
-    .screenshot({ path: test.info().outputPath("reenabled-after-loss.png") });
-  await layers.selectOption("air");
-  await expect(page.locator(".wind-source-canvas")).toHaveCount(0);
-  await expect(page.locator("canvas.maplibregl-canvas")).toHaveCount(1);
+  await layers(page).selectOption("air");
+  await expect(wind(page)).toHaveCount(0);
+  await expect(mapCanvas(page)).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("a theme or a region changed while the context is lost shows once it is back", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await keepMapPicture(page);
+  /** The colour that covers most of the land. */
+  const land = () =>
+    mapCanvas(page).evaluate((canvas: HTMLCanvasElement) => {
+      const copy = document.createElement("canvas");
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      const context = copy.getContext("2d")!;
+      context.drawImage(canvas, 0, 0);
+      const { data } = context.getImageData(0, 0, copy.width, copy.height);
+      const counts = new Map<string, number>();
+      for (let i = 0; i < data.length; i += 4 * 7) {
+        if (data[i + 3] < 255) continue;
+        const colour = `${data[i]},${data[i + 1]},${data[i + 2]}`;
+        counts.set(colour, (counts.get(colour) ?? 0) + 1);
+      }
+      return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "nothing";
+    });
+  await openMap(page, "/map#region=sabah", { theme: "light" });
+  await expect.poll(land).toMatch(/,/);
+  const light = await land();
+  await page.goto("about:blank");
+  await openMap(page, "/map#region=sabah", { theme: "dark" });
+  await expect.poll(land).toMatch(/,/);
+  const dark = await land();
+  expect(dark).not.toBe(light);
+  await page.goto("about:blank");
+  await openMap(page, "/map", { theme: "light" });
+  await loseContext(page);
+  await page.getByRole("button", { name: /^Theme: / }).click();
+  await page.getByRole("menuitemradio", { name: "Dark", exact: true }).click();
+  await (await listRow(page, "Sabah")).press("Enter");
+  await expect(regionPanel(page)).toContainText("Sabah");
+  await restoreContext(page);
+  await expect.poll(land).toBe(dark);
+  await mapReady(page);
+  await expect(page.getByRole("button", { name: "Demo station / Sabah A" })).toBeInViewport();
+  await expect(mapCanvas(page)).toHaveCount(1);
   expect(errors).toEqual([]);
 });

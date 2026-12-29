@@ -16,7 +16,16 @@
   ],
   "vars": {
     "DATA_MODE": "live",
-    "WAQI_MAX_REQUESTS": "45"
+    "WAQI_MAX_REQUESTS": "45",
+    "WIND_START": "off"
+  },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    }
   },
   "send_metrics": false
 }

@@ -1,0 +1,41 @@
+/* Over the map and its names, under the credit, the buttons and the panels. */
+.map-drawing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  /* About where the map puts the country, see nationalPadding in map-panel.ts. */
+  padding: 72px 84px 88px clamp(90px, 12cqi, 150px);
+  pointer-events: none;
+}
+.map-drawing[data-leaving] {
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+/* Only for a map that takes its time. */
+.map-drawing p {
+  position: absolute;
+  top: 24px;
+  inset-inline: 16px;
+  color: var(--ink);
+  text-align: center;
+  animation: map-drawing-waits 180ms ease 800ms backwards;
+}
+.map-drawing[data-leaving] p {
+  visibility: hidden;
+}
+@keyframes map-drawing-waits {
+  from {
+    opacity: 0;
+  }
+}
+@container map-stage (max-width: 767.98px) {
+  .map-drawing {
+    padding: 106px 16px 140px;
+  }
+}
+/* What the map lays over itself, its loading veil too, stays below the drawing. */
+.map-stage:has(> .map-drawing) .map-shell > div {
+  isolation: isolate;
+}

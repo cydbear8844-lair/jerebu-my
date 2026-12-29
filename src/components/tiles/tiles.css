@@ -1,0 +1,639 @@
+.tile {
+  container-type: inline-size;
+  position: relative;
+  min-width: 0;
+  padding: 18px;
+  background: var(--tile);
+  color: var(--ink);
+  border-radius: 18px;
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+/* A tile that is first reached by scrolling rises into its place. It has its room all the time. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* Safari would hold on to a tile that rises, and scroll the page along with it. */
+  .tile[data-arrival] {
+    overflow-anchor: none;
+  }
+  html:not([data-motion="still"]) .tile[data-arrival="waiting"] {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  .tile[data-arrival="arriving"] {
+    transition:
+      opacity 450ms ease,
+      transform 450ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+.tile ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tile-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-bottom: 0.75rem;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.tile-title span {
+  min-width: 0;
+}
+.tile-title svg {
+  width: 1.3em;
+  height: 1.3em;
+  stroke-width: 2;
+}
+.tile-fact {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.tile .tile-note,
+.tile .tile-note p {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.tile a,
+.tile summary {
+  color: var(--link);
+}
+.tile :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.tile-link {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tile-link:hover {
+  text-decoration-thickness: 2px;
+}
+.tile-button {
+  min-height: 48px;
+  padding: 8px 18px;
+  background: none;
+  color: var(--link);
+  border: 2px solid var(--link);
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+.tile-button:hover {
+  background: var(--page);
+}
+.tile-button[aria-disabled="true"] {
+  background: none;
+  color: var(--soft);
+  border-color: var(--soft);
+  cursor: progress;
+}
+/* The outline keeps the pale levels visible on a light tile. */
+.tile-swatch {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  background: var(--level);
+  border: 1px solid var(--soft);
+  border-radius: 4px;
+}
+
+.tile-advice .tile-title {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.tile-advice-groups {
+  display: grid;
+  gap: 16px 28px;
+}
+.tile-advice-group {
+  display: flex;
+  gap: 14px;
+}
+.tile-advice-group > div {
+  min-width: 0;
+}
+.tile-advice-icon {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+  height: 3rem;
+  padding-inline: 0.75rem;
+  background: var(--fill);
+  /* Dark in both themes, because the fills are light in both. */
+  color: #10222e;
+  border-radius: 14px;
+}
+.tile-advice-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  stroke-width: 2;
+}
+.tile .tile-advice-who {
+  color: var(--soft);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.tile-advice-what {
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+.tile-advice-heat {
+  display: flex;
+  gap: 12px;
+  margin-top: 16px;
+}
+.tile-advice-heat svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.tile-details {
+  margin-top: 8px;
+}
+.tile-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tile-details summary:hover {
+  text-decoration-thickness: 2px;
+}
+.tile-details summary:active {
+  transform: translateY(1px);
+}
+.tile-details summary::-webkit-details-marker {
+  display: none;
+}
+.tile-details summary svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.tile-details[open] summary svg {
+  transform: rotate(180deg);
+}
+.tile .tile-details ul {
+  padding: 0 0 8px 1.25rem;
+  list-style: disc;
+}
+.tile-advice .tile-note {
+  margin-top: 4px;
+}
+.tile-advice .tile-link {
+  display: flex;
+}
+
+.tile-around .tile-title {
+  margin-bottom: 0.25rem;
+}
+/* The rows share their columns, so that equal lengths mean equal values. */
+.tile-around-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.tile-around-rows :is(li, a) {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.tile-around-rows a {
+  grid-template-areas:
+    "name value"
+    "track word";
+  row-gap: 2px;
+  align-items: center;
+  min-height: 44px;
+  margin-inline: -8px;
+  padding: 8px;
+  color: var(--ink);
+  border-radius: 10px;
+}
+.tile-around-rows a:hover {
+  background: var(--page);
+}
+.tile-around-rows a:hover .tile-around-name {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.tile-around-rows a:active {
+  transform: translateY(1px);
+}
+.tile-around-name {
+  grid-area: name;
+  font-weight: 500;
+}
+.tile-around-value {
+  grid-area: value;
+  color: var(--soft);
+  font-size: 0.875rem;
+  text-align: right;
+}
+.tile-around-value strong {
+  color: var(--ink);
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.375rem;
+  line-height: 1.1;
+}
+.tile-around-track {
+  grid-area: track;
+  height: 0.625rem;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 5px;
+}
+.tile-around-track span {
+  display: block;
+  width: calc(var(--share) * 100%);
+  /* The lowest values still show some colour inside the outline. */
+  min-width: 4px;
+  height: 100%;
+  background: var(--level);
+  border: 1px solid var(--soft);
+  border-radius: 5px;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+[data-seen] .tile-around-track span {
+  transform: none;
+  transition: transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.tile-around-word {
+  grid-area: word;
+  max-width: 9.5rem;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-align: right;
+}
+
+.tile-wind-dial {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 4.25rem;
+  height: 4.25rem;
+  border: 2px solid var(--soft);
+  border-radius: 50%;
+}
+.tile-wind-dial[data-state="unavailable"] {
+  display: none;
+}
+.tile-wind-dial > span {
+  position: absolute;
+  top: 2px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+}
+.tile-wind-dial svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+  transform: rotate(var(--turn));
+  animation: tile-wind-turn 1.4s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes tile-wind-turn {
+  from {
+    transform: rotate(calc(var(--turn) - 120deg));
+  }
+}
+/* As tall as its fullest state, so that nothing moves when the wind arrives. */
+.tile-wind-now {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 6.3rem;
+}
+.tile-wind > .tile-note {
+  margin-top: 8px;
+}
+
+.tile-clearest-level {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 4px;
+}
+.tile-clearest-level strong {
+  font-weight: 600;
+}
+
+.tile-malaysia-layout {
+  display: grid;
+  gap: 16px 28px;
+  align-items: center;
+}
+.tile-malaysia-levels {
+  display: grid;
+  gap: 8px;
+  font-size: 0.9375rem;
+}
+.tile-malaysia-levels li {
+  display: flex;
+  gap: 10px;
+}
+.tile-malaysia-levels .tile-swatch {
+  margin-top: 0.25rem;
+}
+.tile-malaysia-levels strong {
+  font-weight: 600;
+}
+.tile-malaysia-levels + .tile-note {
+  margin-top: 10px;
+}
+/* The whole tile opens the map. */
+.tile-malaysia-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+
+.tile-levels-strip {
+  display: grid;
+  grid-template-columns: repeat(16, minmax(0, 1fr));
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.tile-levels-strip span {
+  height: 1.25rem;
+  background: var(--level);
+  border: 1px solid var(--soft);
+  border-radius: 4px;
+}
+.tile-levels-rows {
+  display: grid;
+  gap: 6px 32px;
+  align-items: start;
+}
+.tile-levels-rows li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
+}
+.tile-levels-rows strong {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+.tile-levels-rows small {
+  grid-column: 2 / -1;
+}
+
+.tile-stations-tools {
+  display: grid;
+  gap: 8px 20px;
+  margin-bottom: 8px;
+}
+.tile-select label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.tile-select select {
+  width: 100%;
+  min-height: 48px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.tile-select select:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+/* The name has its own line on a phone, so that a long one is never squeezed. */
+.tile-stations-rows li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 16px;
+  align-items: center;
+  padding-block: 4px 10px;
+  border-top: 1px solid var(--line);
+}
+.tile-stations-name {
+  grid-column: 1 / -1;
+  width: fit-content;
+  font-weight: 600;
+}
+.tile-stations-value {
+  grid-column: 2;
+  grid-row: 2 / span 2;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.tile-stations-value strong {
+  color: var(--ink);
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+.tile-stations-word {
+  display: flex;
+  grid-column: 1;
+  align-items: center;
+  gap: 8px;
+}
+.tile-stations-time {
+  grid-column: 1;
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+
+.tile-range-ends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+.tile-range-ends dt {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.tile-range-ends dd {
+  margin: 0;
+}
+.tile-range-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.tile-range-value strong {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+
+/* The height is there before the map. */
+.tile-location-map {
+  display: grid;
+  height: 340px;
+  margin-top: 12px;
+  overflow: hidden;
+  background: var(--page);
+  border-radius: 12px;
+}
+.tile-location-map .map-controls {
+  right: 12px;
+  bottom: 12px;
+}
+/* The one station on this map, so its dot is larger than on the map of the country. */
+.tile-location-map .station-marker span {
+  width: 18px;
+  height: 18px;
+  border-width: 4px;
+  outline-width: 2px;
+}
+.tile-location-map .maplibregl-cooperative-gesture-screen {
+  font-family: inherit;
+  font-size: 1rem;
+}
+.tile .tile-location-failed {
+  max-width: 30rem;
+  margin: auto;
+  padding: 20px;
+}
+
+.tile-source-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.tile-source-facts dt {
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+.tile-source-facts dd {
+  margin: 0;
+}
+.tile-source .tile-note {
+  overflow-wrap: anywhere;
+}
+.tile-source-refresh {
+  margin-top: 8px;
+}
+.tile-source-refresh p {
+  min-height: 1.45em;
+  margin-top: 6px;
+}
+
+@container (max-width: 12.99rem) {
+  .tile-stations-rows li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tile-stations-value {
+    grid-row: auto;
+    grid-column: 1;
+  }
+  .tile-wind-dial {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+  .tile-wind-dial svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+/* Large text in a narrow column: the words need the whole width. */
+@container (max-width: 11.5rem) {
+  .tile-advice-group,
+  .tile-advice-heat {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .tile-title svg {
+    display: none;
+  }
+  .tile-wind-dial {
+    position: relative;
+    inset: auto;
+  }
+  .tile-wind-now {
+    margin-top: 0.5rem;
+  }
+  .tile-around-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tile-around-rows a {
+    grid-template-areas: "name" "value" "track" "word";
+  }
+  .tile-around-value,
+  .tile-around-word {
+    text-align: left;
+  }
+}
+@container (min-width: 22rem) {
+  .tile-source-facts > div {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    gap: 0 16px;
+    align-items: baseline;
+  }
+}
+@container (min-width: 34rem) {
+  .tile-stations-tools {
+    grid-template-columns: minmax(0, 1fr) 14rem;
+  }
+  .tile-stations-rows li {
+    grid-template-columns: minmax(0, 1fr) 5rem 11.5rem;
+  }
+  .tile-stations-name {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+  .tile-stations-value {
+    grid-row: 1 / span 2;
+  }
+  .tile-stations-word,
+  .tile-stations-time {
+    grid-column: 3;
+  }
+  .tile-advice-groups,
+  .tile-levels-rows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tile-malaysia-layout {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .tile-around-rows {
+    grid-template-columns: 9rem minmax(0, 1fr) 4.75rem 9.5rem;
+  }
+  .tile-around-rows a {
+    grid-template-areas: "name track value word";
+  }
+  .tile-around-word {
+    text-align: left;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tile-around-track span {
+    transform: none;
+    transition: none !important;
+  }
+  .tile-wind-dial svg {
+    animation: none;
+  }
+}

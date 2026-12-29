@@ -1,5 +1,14 @@
-import { test, expect } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
+import {
+  expect,
+  LATEST,
+  mapCanvas,
+  mapName,
+  openMap,
+  regionPanel,
+  sidewaysScroll,
+  test,
+} from "./helpers";
 
 test.afterEach(async ({ page }) => {
   await page.goto("about:blank");
@@ -19,36 +28,38 @@ for (const { viewport, reducedMotion } of [
     const errors: string[] = [];
     const measurements = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    for (const region of ["sabah", "putrajaya"]) {
-      await page.goto(`/region/${region}`);
-      await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
+    for (const [region, name] of [
+      ["sabah", "Sabah"],
+      ["putrajaya", "Putrajaya"],
+    ]) {
+      // A new page each time, because an address that differs only in its hash loads nothing.
+      await page.goto("about:blank");
+      await openMap(page, `/map#region=${region}`);
+      await expect(regionPanel(page)).toBeVisible();
       await page
         .getByRole("combobox", { name: "Map layers", exact: true })
         .selectOption("combined");
-      // The wind bar opens above the map and moves it, so positions count only once it is there.
-      const field = page.locator(".wind-source-canvas");
-      await expect(field).toHaveAttribute("data-valid-at", "2026-09-21T04:00:00.000Z");
-      const canvas = page.locator("canvas.maplibregl-canvas");
+      const field = page.getByTestId("wind-canvas");
+      await expect(field).toHaveAttribute("data-valid-at", LATEST);
+      const canvas = mapCanvas(page);
       const original = await canvas.elementHandle();
-      await canvas.scrollIntoViewIfNeeded();
-      const label = page.locator(`[data-label-id='${region}']`);
+      const label = mapName(page, name);
       await expect(label).toBeVisible();
       await expect(label).toHaveAttribute("style", /translate\(/);
-      await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
+      const shell = page.getByTestId("map-shell");
+      await expect(shell).toHaveAttribute("data-camera-state", "idle");
       const entry = (await label.boundingBox())!;
-      await page.locator(".map-stage").screenshot({ path: info.outputPath(`${region}-entry.png`) });
+      const distance = async () => {
+        const current = await label.boundingBox();
+        return current ? Math.hypot(current.x - entry.x, current.y - entry.y) : Infinity;
+      };
       await page.getByRole("button", { name: "Zoom in", exact: true }).click();
-      await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
+      await expect(shell).toHaveAttribute("data-camera-state", "idle");
       const reset = page.getByRole("button", { name: "Reset view", exact: true });
       await reset.focus();
       await reset.press("Enter");
-      await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
-      await expect
-        .poll(async () => {
-          const current = await label.boundingBox();
-          return current ? Math.hypot(current.x - entry.x, current.y - entry.y) : Infinity;
-        })
-        .toBeLessThan(2);
+      await expect(shell).toHaveAttribute("data-camera-state", "idle");
+      await expect.poll(distance).toBeLessThan(2);
       if (reducedMotion === "reduce") {
         await expect(field).toHaveAttribute("data-running", "false");
       } else {
@@ -60,11 +71,8 @@ for (const { viewport, reducedMotion } of [
       expect(await canvas.evaluate((element, previous) => element === previous, original)).toBe(
         true,
       );
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-        true,
-      );
+      expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
       measurements.push({ region, entry, reset: await label.boundingBox() });
-      await page.locator(".map-stage").screenshot({ path: info.outputPath(`${region}-reset.png`) });
     }
     await writeFile(
       info.outputPath("camera.json"),

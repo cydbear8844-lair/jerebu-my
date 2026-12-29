@@ -1,0 +1,350 @@
+/* The map itself, shared by the Map page and the small map of a station. The colours of the regions
+   are in src/lib/map-colors.ts, because MapLibre paints them. */
+.map-shell {
+  position: relative;
+  height: 100%;
+  background: var(--map-ground);
+  color: var(--ink);
+  font-size: 1rem;
+}
+/* MapLibre sets a font of its own. */
+.map-shell .maplibregl-map {
+  font: inherit;
+}
+/* Only what can be pressed takes the pointer from the map. */
+.map-shell .maplibregl-marker {
+  z-index: 1;
+  pointer-events: none;
+}
+.map-shell .maplibregl-marker button {
+  pointer-events: auto;
+}
+.map-loading {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 16px;
+  color: var(--ink);
+  font-size: 1rem;
+  text-align: center;
+}
+/* On a plate of its own, because it can lie over a region. */
+.map-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 8px;
+  background: var(--tile);
+  color: var(--ink);
+  border-top-left-radius: 8px;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.map-views,
+.map-controls {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  overflow: hidden;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+}
+.map-views {
+  top: 12px;
+  left: 12px;
+}
+.map-controls {
+  right: 12px;
+  bottom: calc(1.25rem + 12px);
+  flex-direction: column;
+}
+.map-views button,
+.map-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  color: inherit;
+  border: 0;
+  border-radius: 0;
+}
+.map-views button {
+  padding: 4px 14px;
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+.map-views button + button {
+  border-left: 1px solid var(--line);
+}
+.map-controls button + button {
+  border-top: 1px solid var(--line);
+}
+.map-views button:hover,
+.map-controls button:hover {
+  background: var(--page);
+}
+.map-controls button:hover {
+  color: var(--link);
+}
+.map-views button:active,
+.map-controls button:active {
+  background: var(--line);
+}
+/* Inside the plate, where it stands out whatever the map shows behind. */
+.map-views button:focus-visible,
+.map-controls button:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: -4px;
+  border-radius: 12px;
+}
+
+.map-label-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.map-label-layer button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+/* The plate is too low for a finger, so a press just above or below it counts too. */
+.map-label-layer button::after {
+  content: "";
+  position: absolute;
+  inset: calc(-1px - var(--above, 0px)) -1px calc(-1px - var(--below, 0px));
+}
+.map-region-label {
+  padding: 3px 7px;
+}
+.map-region-label small {
+  margin-left: 6px;
+}
+.territory-callout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+}
+.map-label-layer .territory-callout {
+  border-color: var(--soft);
+  font-size: 0.9375rem;
+}
+.map-label-layer small {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.map-label-layer small.no-data {
+  color: var(--soft);
+  font-weight: 500;
+}
+.map-label-layer button:hover {
+  border-color: var(--ink);
+}
+.map-label-layer button:active {
+  background: var(--line);
+}
+/* The rim keeps the plate apart from the outline of the region, which has the same colour. */
+.map-label-layer .label-selected {
+  border-color: var(--link);
+  box-shadow:
+    0 0 0 1px var(--link),
+    0 0 0 4px var(--tile);
+}
+/* On a line of its own above the name. */
+.label-guess {
+  display: block;
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.map-label-layer .territory-callout:has(.label-guess) {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+}
+.anchor-point {
+  width: 0.625rem;
+  height: 0.625rem;
+  background: var(--level);
+  border: 1px solid var(--soft);
+  border-radius: 3px;
+}
+/* Small plates without values, so all 16 names have room around a small map. */
+.map-label-layer[data-compact="true"] button {
+  font-size: 0.8125rem;
+}
+.map-label-layer[data-compact="true"] .map-region-label {
+  padding: 1px 5px;
+}
+.map-label-layer[data-compact="true"] .map-region-label:not([data-marked]) small {
+  display: none;
+}
+.map-label-layer[data-compact="true"] .territory-callout {
+  min-height: 26px;
+  padding: 2px 6px;
+}
+.map-label-layer[data-compact="true"] small {
+  font-size: 0.75rem;
+}
+@media (max-width: 349.98px) {
+  .map-label-layer[data-compact="true"] button {
+    font-size: 0.75rem;
+  }
+}
+.territory-leaders {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.territory-leaders line {
+  visibility: hidden;
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+/* While the map opens, each name comes with its region. */
+.map-label-layer[data-arriving] :is(button, line) {
+  transition: opacity 400ms ease-out var(--delay);
+}
+.map-label-layer[data-arriving="waiting"] :is(button, line) {
+  opacity: 0;
+}
+/* The names that belong to regions which the colour key has faded. */
+.map-label-layer [data-faded] {
+  visibility: hidden !important;
+}
+.sea-label,
+.geographic-label {
+  color: var(--soft);
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.geographic-label {
+  font-size: 1rem;
+}
+.sea-label.strait {
+  display: block;
+  transform: rotate(-55deg);
+}
+
+/* The dot and its ring are the ink and tile colours, so one of them stands out on any fill. */
+.station-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: none;
+  border: 0;
+}
+.station-marker span {
+  width: 14px;
+  height: 14px;
+  background: var(--ink);
+  border: 2px solid var(--tile);
+  border-radius: 50%;
+  outline: 1px solid var(--ink);
+}
+button.station-marker:hover span {
+  background: var(--link);
+}
+button.station-marker:active span {
+  transform: scale(0.85);
+}
+button.station-marker:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -8px;
+  border-radius: 50%;
+}
+
+/* The width at which panels move to the bottom, see map-screen.css. */
+@container map-stage (max-width: 47.99rem) {
+  /* A second row only when enlarged text needs it. */
+  .map-views {
+    flex-wrap: wrap;
+    top: 8px;
+    right: 8px;
+    left: 8px;
+  }
+  .map-views button {
+    flex: 1;
+    min-width: min-content;
+    padding: 4px 6px;
+    font-size: 0.875rem;
+  }
+  .map-controls {
+    right: 8px;
+    bottom: var(--above-credit);
+  }
+}
+/* A phone that shows the peninsula alone has little sea for the names. There the states go without
+   their values, which show from one press of + on. A value stands under its name. */
+@media (max-width: 480px) {
+  .map-label-layer[data-compact="false"][data-names="true"]
+    .map-region-label:not([data-marked])
+    small {
+    display: none;
+  }
+  .map-label-layer[data-compact="false"] button {
+    font-size: 0.875rem;
+  }
+  .map-label-layer[data-compact="false"] .map-region-label {
+    padding: 1px 5px;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .map-label-layer[data-compact="false"] .map-region-label small {
+    display: block;
+    margin-left: 0;
+  }
+  .map-label-layer:is([data-compact="false"], [data-part="true"]) .territory-callout {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0 5px;
+    min-height: 0;
+    padding: 1px 6px;
+    line-height: 1.1;
+    text-align: left;
+  }
+  .map-label-layer:is([data-compact="false"], [data-part="true"]) .anchor-point {
+    grid-row: span 2;
+  }
+  .map-label-layer[data-compact="true"][data-part="true"] :is(button, small) {
+    font-size: 0.8125rem;
+  }
+  .map-label-layer[data-compact="false"] small {
+    font-size: 0.8125rem;
+  }
+}
+@media (max-width: 374.98px) {
+  .map-label-layer[data-compact="false"] button {
+    font-size: 0.8125rem;
+  }
+}

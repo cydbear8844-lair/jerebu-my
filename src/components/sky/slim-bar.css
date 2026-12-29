@@ -1,0 +1,64 @@
+.slim-bar {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 3.5rem;
+  padding: calc(6px + env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right)) 6px
+    max(var(--gutter), env(safe-area-inset-left));
+  background: var(--tile);
+  color: var(--ink);
+  border-bottom: 4px solid var(--level);
+  line-height: 1.25;
+  visibility: hidden;
+  transform: translateY(-100%);
+  transition:
+    transform 0.2s ease-out,
+    visibility 0.2s;
+}
+.slim-bar[data-shown] {
+  visibility: visible;
+  transform: none;
+}
+.slim-bar-words {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.slim-bar-words > span {
+  font-size: 0.875rem;
+}
+.slim-bar-words > strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.slim-bar-value {
+  flex: none;
+  font-size: 0.875rem;
+}
+.slim-bar-value strong {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (max-width: 1023.98px) {
+  /* A focused control is scrolled to below the bar, also when its words take three lines. */
+  html:has(.slim-bar) {
+    scroll-padding-top: calc(4.5rem + 16px + env(safe-area-inset-top));
+  }
+}
+@media (min-width: 1024px) {
+  .slim-bar {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slim-bar {
+    transition: none;
+  }
+}

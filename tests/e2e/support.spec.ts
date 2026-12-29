@@ -1,6 +1,6 @@
-import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { expect, open, sidewaysScroll, test } from "./helpers";
 
 test.afterEach(async ({ page }) => {
   await page.goto("about:blank");
@@ -18,14 +18,8 @@ for (const viewport of [
   }, info) => {
     await page.setViewportSize(viewport);
     const errors: string[] = [];
-    const paymentRequests: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
-    page.on("request", (request) => {
-      if (/(^|\.)paypal\.(com|me)$/.test(new URL(request.url()).hostname))
-        paymentRequests.push(request.url());
-    });
-    await page.goto("/");
-    await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
+    await open(page, "/");
     const support = page
       .getByRole("contentinfo")
       .getByRole("link", { name: "Support this project", exact: true });
@@ -73,11 +67,10 @@ for (const viewport of [
       }, src);
       expect(size).toEqual({ width: expectedWidth, height: expectedHeight });
     }
-    await page.screenshot({ path: info.outputPath("support-en.png"), fullPage: true });
-    expect(paymentRequests).toEqual([]);
     const paypal = page.getByRole("link", { name: /Open PayPal/ });
     await expect(paypal).toHaveAttribute("href", "https://www.paypal.me/CydBear");
     await expect(paypal).toHaveAttribute("referrerpolicy", "no-referrer");
+    // Until this press, a request to PayPal would have failed the test, as any outside address does.
     await context.route("https://www.paypal.me/CydBear", (route) =>
       route.fulfill({
         contentType: "text/html",
@@ -90,13 +83,44 @@ for (const viewport of [
     await popup.close();
     await page.getByRole("button", { name: "BM", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Sokong projek ini" })).toBeVisible();
-    await page.screenshot({ path: info.outputPath("support-bm.png"), fullPage: true });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
-    await page.getByRole("link", { name: "Kembali ke peta", exact: true }).click();
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+    await page.getByRole("link", { name: "Kembali ke Utama", exact: true }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
+    await expect(page.getByTestId("reading")).toBeVisible();
     expect(errors).toEqual([]);
   });
 }
+
+test("the payment codes keep their desktop size", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("response", (response) => {
+    if (response.ok() && response.url().endsWith("-qr.png"))
+      loaded.push(new URL(response.url()).pathname);
+  });
+  await open(page, "/support");
+  // As before the redesign at 1440 px: 286 px in a white frame of 310 px, which makes the codes
+  // themselves 232 px wide.
+  const side = 285.9;
+  for (const name of [
+    "PayPal QR code supplied by the project owner",
+    "Maybank QR code for Muhammad Faez Bin Sukri",
+  ]) {
+    const code = page.getByRole("img", { name, exact: true });
+    await expect(code).toBeVisible();
+    const box = (await code.boundingBox())!;
+    expect(box.width, name).toBeGreaterThanOrEqual(side);
+    expect(box.height, name).toBeGreaterThanOrEqual(side);
+    // White right round the code, also in the dark theme, or a phone may not read it.
+    const ground = await code.evaluate((element) => {
+      for (let at: Element | null = element; at; at = at.parentElement) {
+        const colour = getComputedStyle(at).backgroundColor;
+        if (colour !== "rgba(0, 0, 0, 0)") return colour;
+      }
+      return null;
+    });
+    expect(ground, name).toBe("rgb(255, 255, 255)");
+  }
+  await expect
+    .poll(() => [...new Set(loaded)].sort())
+    .toEqual(["/support/maybank-qr.png", "/support/paypal-qr.png"]);
+});

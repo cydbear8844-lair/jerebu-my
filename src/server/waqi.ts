@@ -184,12 +184,13 @@ function regionLocator(geography: FeatureCollection<Geometry>) {
  * A request budget can be smaller than the number of locations. Each region's highest listed
  * location comes first, because it sets the region's headline value, then the second highest in
  * case the first is stale or fails. The others follow one per region at a time in uid order, so
- * the same locations keep appearing between loads.
+ * the same locations keep appearing between loads. The locations found in each region are counted
+ * on the way, unless one has no coordinates and could belong to any of them.
  */
 function requestOrder(
   candidates: Candidate[],
   regionAt: ReturnType<typeof regionLocator>,
-): number[] {
+): { order: number[]; byRegion?: Record<string, number> } {
   const unique = [...new Map(candidates.map((c) => [c.uid, c])).values()].sort(
     (a, b) => a.uid - b.uid,
   );
@@ -209,7 +210,13 @@ function requestOrder(
   const placed = Array.from({ length: rounds }, (_, round) =>
     queues.flatMap((queue) => queue.slice(round, round + 1)),
   ).flat();
-  return [...placed, ...unplaced];
+  const allLocated = unique.every((c) => c.lat !== undefined && c.lon !== undefined);
+  return {
+    order: [...placed, ...unplaced],
+    byRegion: allLocated
+      ? Object.fromEntries([...regions].map(([id, group]) => [id, group.length]))
+      : undefined,
+  };
 }
 
 export function hasWaqiToken(token = process.env.WAQI_API_TOKEN ?? ""): boolean {
@@ -244,7 +251,7 @@ export async function fetchWaqiSnapshot(options: Options = {}): Promise<Snapshot
       await request("/v2/map/bounds/", token, fetcher, delay, signal, admit),
     );
     const regionAt = regionLocator(await loadGeography(signal));
-    const ids = requestOrder(candidates, regionAt);
+    const { order: ids, byRegion } = requestOrder(candidates, regionAt);
     const selected = ids.slice(0, 80);
     const stations: Station[] = [];
     const observations: Observation[] = [];
@@ -355,6 +362,7 @@ export async function fetchWaqiSnapshot(options: Options = {}): Promise<Snapshot
         omitted,
         failed,
         limited,
+        ...(byRegion && { byRegion }),
       },
     };
   } catch (error) {

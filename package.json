@@ -30,10 +30,11 @@
     "test:e2e": "playwright test",
     "geo:prepare": "node scripts/prepare-geography.mjs",
     "geo:validate": "node scripts/prepare-geography.mjs --validate",
+    "geo:still": "node scripts/build-still-map.mjs",
     "postinstall": "node scripts/copy-map-assets.mjs"
   },
   "dependencies": {
-    "@fontsource/barlow-condensed": "latest",
+    "@fontsource/barlow": "latest",
     "@fontsource/ibm-plex-sans": "latest",
     "@opennextjs/cloudflare": "1.21.2",
     "@radix-ui/react-dialog": "latest",

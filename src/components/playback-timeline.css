@@ -1,9 +1,10 @@
 .playback-timeline {
   min-width: 0;
-  padding: 18px 22px 12px;
-  border-top: 1px solid var(--border-muted);
-  background: var(--surface-panel);
-  font-size: 14px;
+  padding: 16px 18px;
+  background: var(--tile);
+  color: var(--ink);
+  border-radius: 18px;
+  font-size: 0.9375rem;
 }
 .playback-heading,
 .playback-controls,
@@ -21,9 +22,8 @@
   flex-wrap: wrap;
 }
 .playback-heading span,
-.playback-details,
-.playback-status {
-  color: var(--text-muted);
+.playback-details {
+  color: var(--soft);
 }
 .playback-ranges,
 .playback-transport {
@@ -39,36 +39,50 @@
   min-height: 44px;
   min-width: 44px;
   padding: 8px 12px;
-  background: var(--surface-base);
-  border: 1px solid var(--border-control);
-  font-size: 14px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font-size: 0.9375rem;
+}
+.playback-timeline select {
+  background: var(--tile);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
 }
 .playback-timeline button:hover:not(:disabled) {
-  background: var(--surface-raised);
+  background: var(--page);
+}
+.playback-timeline button:active:not(:disabled) {
+  background: var(--line);
 }
 .playback-timeline button[aria-pressed="true"] {
-  color: var(--accent-ui);
-  border-color: var(--accent-ui);
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  font-weight: 600;
 }
 .playback-timeline :is(button, input, select):focus-visible {
-  outline: 2px solid var(--accent-ui);
-  outline-offset: 3px;
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
 }
 .playback-track {
   position: relative;
   padding-top: 40px;
-  margin-top: 12px;
+  /* Enlarged text puts the time on two lines, which grow upwards. */
+  margin-top: calc(4rem - 52px);
 }
 .playback-time-marker {
   position: absolute;
-  top: 0;
+  bottom: calc(100% - 22px);
+  width: max-content;
+  max-width: 100%;
   transform: translateX(-50%);
-  font-size: 13px;
-  white-space: nowrap;
-  color: var(--text-main);
+  font-size: 0.875rem;
+  text-align: center;
+  color: var(--ink);
 }
 .playback-time-marker span {
-  color: var(--accent-ui);
+  color: var(--link);
 }
 .playback-availability {
   position: absolute;
@@ -83,15 +97,15 @@
 .playback-availability span {
   flex: 1;
   min-width: 0;
-  background: #526d6b;
+  background: var(--soft);
 }
 .playback-availability .gap,
 .playback-availability-key .gap {
-  background: var(--surface-base);
-  border: 1px solid var(--border-control);
+  background: var(--tile);
+  border: 1px solid var(--soft);
 }
 .playback-availability .unknown {
-  background: var(--border-muted);
+  background: var(--line);
 }
 .playback-track input[type="range"] {
   display: block;
@@ -105,17 +119,16 @@
   -webkit-appearance: none;
   position: relative;
   z-index: 2;
-  cursor: pointer;
 }
 .playback-ticks {
   display: flex;
   justify-content: space-between;
-  color: var(--text-muted);
-  font-size: 13px;
+  color: var(--soft);
+  font-size: 0.875rem;
 }
 .playback-details {
   margin: 12px 0;
-  font-size: 14px;
+  font-size: 0.9375rem;
 }
 .playback-availability-key {
   display: flex;
@@ -127,7 +140,7 @@
   display: inline-block;
   width: 10px;
   height: 4px;
-  background: #526d6b;
+  background: var(--soft);
 }
 .playback-transport label {
   display: flex;
@@ -146,7 +159,7 @@
   position: absolute;
   inset: 44px 0 auto;
   height: 19px;
-  border-bottom: 1px solid var(--border-control);
+  border-bottom: 1px solid var(--soft);
   display: flex;
   justify-content: space-between;
   pointer-events: none;
@@ -156,11 +169,11 @@
   width: 1px;
   height: 7px;
   margin-top: auto;
-  background: var(--border-control);
+  background: var(--soft);
 }
 .playback-ruler i.major {
   height: 19px;
-  background: var(--text-muted);
+  background: var(--soft);
 }
 .playback-playhead {
   position: absolute;
@@ -169,7 +182,7 @@
   top: 25px;
   height: 49px;
   width: 1px;
-  background: var(--accent-ui);
+  background: var(--link);
   pointer-events: none;
 }
 .playback-playhead::after {
@@ -179,8 +192,11 @@
   left: -5px;
   width: 11px;
   height: 15px;
-  background: var(--accent-ui);
+  background: var(--link);
   clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%);
+}
+.playback-track:has(input:active) .playback-playhead::after {
+  transform: scale(1.3);
 }
 .playback-track input[type="range"]::-webkit-slider-runnable-track {
   height: 1px;
@@ -212,9 +228,9 @@
   background: transparent;
 }
 .playback-heading .playback-mode {
-  color: var(--accent-ui);
-  font-size: 13px;
-  border-left: 1px solid var(--border-control);
+  color: var(--link);
+  font-size: 0.875rem;
+  border-left: 1px solid var(--soft);
   padding-left: 10px;
 }
 .playback-actions {
@@ -236,9 +252,6 @@
   }
 }
 @media (max-width: 700px) {
-  .playback-timeline {
-    padding: 14px 12px 12px;
-  }
   .playback-heading > div:first-child {
     gap: 4px;
     flex-direction: column;

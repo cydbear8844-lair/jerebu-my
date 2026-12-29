@@ -1,5 +1,7 @@
 import { MercatorCoordinate, type CanvasSource, type Map as MapLibreMap } from "maplibre-gl";
 import { advectWind, sampleWind, windColor, type WindField, type WindPosition } from "@/lib/wind";
+import type { Theme } from "@/lib/levels";
+import { MAP_INK } from "@/lib/map-colors";
 import type { WindQuality } from "@/lib/use-wind";
 
 export type WindRenderOptions = {
@@ -7,11 +9,26 @@ export type WindRenderOptions = {
   shading: boolean;
   opacity: number;
   quality: WindQuality;
+  theme: Theme;
+  /** One colour instead of one for each speed. */
+  ink: boolean;
 };
 const SOURCE = "jerebu-wind";
 const LAYER = "jerebu-wind-flow";
 export const WIND_EXAGGERATION = 6000;
-const colors = Array.from({ length: 241 }, (_, i) => windColor(i / 4));
+/** Seconds in which a trail fades to about a third. */
+const FADE = 0.65;
+/**
+ * The least that one step fades, as a share of FADE. Colours have 8 bits: a smaller step rounds to
+ * nothing on what is already faint, and leaves pale tracks that never go.
+ */
+const FADE_STEP = 0.12;
+/** Pixels of the wind for each line, so that a small map keeps the colours of its levels. */
+const ROOM = 300;
+/** The width of Malaysia as a share of the world, which every view of the whole country exceeds. */
+const COUNTRY = 20 / 360;
+const colorsFor = ({ theme, ink }: WindRenderOptions) =>
+  Array.from({ length: 241 }, (_, i) => (ink ? MAP_INK[theme] : windColor(i / 4, theme)));
 type Particle = WindPosition & { age: number; life: number };
 
 /** CanvasSource keeps the texture geographically registered beneath the region outlines. */
@@ -25,6 +42,7 @@ export class WindRenderer {
   private particles: Particle[] = [];
   private frame = 0;
   private lastTime = 0;
+  private unfaded = 0;
   private moving = false;
   private visible = true;
   private lost = false;
@@ -38,12 +56,14 @@ export class WindRenderer {
   private randomState = 7241;
   private observer: IntersectionObserver;
   private opts: WindRenderOptions;
+  private colors: string[];
 
   constructor(
     private map: MapLibreMap,
     options: WindRenderOptions,
   ) {
     this.opts = options;
+    this.colors = colorsFor(options);
     const ctx = this.canvas.getContext("2d"),
       trails = this.trails.getContext("2d");
     if (!ctx || !trails)
@@ -51,6 +71,7 @@ export class WindRenderer {
     this.ctx = ctx;
     this.trailCtx = trails;
     this.canvas.className = "wind-source-canvas";
+    this.canvas.dataset.testid = "wind-canvas";
     this.canvas.hidden = true;
     this.canvas.setAttribute("aria-hidden", "true");
     map.getContainer().append(this.canvas);
@@ -72,7 +93,7 @@ export class WindRenderer {
     this.observer.observe(map.getContainer());
     try {
       this.resize();
-      if (map.isStyleLoaded()) this.install();
+      if (this.styleReady()) this.install();
       else map.on("idle", this.initialReady);
     } catch (error) {
       this.destroy();
@@ -81,6 +102,10 @@ export class WindRenderer {
   }
   private source() {
     return this.map.getSource(SOURCE) as CanvasSource | undefined;
+  }
+  /** There is no style at all while the WebGL context is lost, and MapLibre warns when asked. */
+  private styleReady() {
+    return Boolean(this.map.getStyle()) && Boolean(this.map.isStyleLoaded());
   }
   private hasDimensions() {
     const container = this.map.getContainer();
@@ -126,7 +151,10 @@ export class WindRenderer {
         coordinates: this.coordinates(),
         animate: false,
       });
-    if (!this.map.getLayer(LAYER))
+    // Its opacity can have changed while MapLibre had no style to put it in.
+    if (this.map.getLayer(LAYER))
+      this.map.setPaintProperty(LAYER, "raster-opacity", this.opts.opacity);
+    else
       this.map.addLayer(
         {
           id: LAYER,
@@ -177,8 +205,10 @@ export class WindRenderer {
   }
   configure(options: WindRenderOptions) {
     const resize = this.opts.quality !== options.quality;
-    const shading = this.opts.shading !== options.shading;
+    const recolor = this.opts.theme !== options.theme || this.opts.ink !== options.ink;
+    const shading = recolor || this.opts.shading !== options.shading;
     this.opts = options;
+    if (recolor) this.colors = colorsFor(options);
     if (this.map.getLayer(LAYER))
       this.map.setPaintProperty(LAYER, "raster-opacity", options.opacity);
     if (resize) this.resize();
@@ -187,14 +217,31 @@ export class WindRenderer {
   }
   private seed() {
     this.trailCtx.clearRect(0, 0, this.trails.width, this.trails.height);
-    const count = this.opts.quality === "low" ? 240 : this.opts.quality === "high" ? 1400 : 700;
+    this.unfaded = 0;
+    const most = this.opts.quality === "low" ? 240 : this.opts.quality === "high" ? 1400 : 700;
+    const count = Math.min(most, Math.ceil(this.windArea() / ROOM));
     this.particles = Array.from({ length: count }, () => this.spawn());
+  }
+  /** How many pixels of the canvas have wind. */
+  private windArea() {
+    if (!this.field) return 0;
+    const { west, south, east, north } = this.field.bounds;
+    const a = this.pixel({ lng: west, lat: north }),
+      b = this.pixel({ lng: east, lat: south });
+    const { width, height } = this.canvas;
+    return (
+      Math.max(0, Math.min(width, b.x) - Math.max(0, a.x)) *
+      Math.max(0, Math.min(height, b.y) - Math.max(0, a.y))
+    );
   }
   private spawn(): Particle {
     let p = this.geo(this.random(), this.random());
     for (let tries = 0; tries < 24 && this.field && !sampleWind(this.field, p.lng, p.lat); tries++)
       p = this.geo(this.random(), this.random());
     return { ...p, age: 0, life: 3 + this.random() * 3 };
+  }
+  private color(metresPerSecond: number) {
+    return this.colors[Math.min(240, Math.round(metresPerSecond * 3.6 * 4))];
   }
   private buildShade() {
     this.shade.width = 160;
@@ -207,7 +254,7 @@ export class WindRenderer {
         const p = this.geo((x + 0.5) / this.shade.width, (y + 0.5) / this.shade.height);
         const v = sampleWind(this.field, p.lng, p.lat);
         if (!v) continue;
-        const color = colors[Math.min(240, Math.round(Math.hypot(v.u, v.v) * 3.6 * 4))];
+        const color = this.color(Math.hypot(v.u, v.v));
         const i = (y * this.shade.width + x) * 4;
         image.data[i] = parseInt(color.slice(1, 3), 16);
         image.data[i + 1] = parseInt(color.slice(3, 5), 16);
@@ -235,8 +282,8 @@ export class WindRenderer {
           const dx = (v.u / speed) * 10,
             dy = (-v.v / speed) * 10;
           const ctx = this.trailCtx;
-          ctx.strokeStyle = windColor(speed * 3.6);
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = this.color(speed);
+          ctx.lineWidth = this.opts.ink ? 1.4 : 1;
           ctx.beginPath();
           ctx.moveTo(x - dx, y - dy);
           ctx.lineTo(x + dx, y + dy);
@@ -260,11 +307,18 @@ export class WindRenderer {
     const dt = this.lastTime ? Math.min(0.1, (now - this.lastTime) / 1000) : 0;
     this.lastTime = now;
     const ctx = this.trailCtx;
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.fillStyle = `rgba(0,0,0,${1 - Math.exp(-dt / 0.65)})`;
-    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    ctx.globalCompositeOperation = "source-over";
-    ctx.lineWidth = 1.1;
+    // The closer the view, the faster the wind crosses it. Trails that fade sooner by as much stay
+    // as long on screen, and leave the colour of the region in sight.
+    const fade = FADE * Math.min(1, (this.viewport.right - this.viewport.left) / COUNTRY);
+    this.unfaded += dt / fade;
+    if (this.unfaded >= FADE_STEP) {
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = `rgba(0,0,0,${1 - Math.exp(-this.unfaded)})`;
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.globalCompositeOperation = "source-over";
+      this.unfaded = 0;
+    }
+    ctx.lineWidth = this.opts.ink ? 1.4 : 1.1;
     for (let i = 0; i < this.particles.length; i++) {
       const p = this.particles[i],
         vector = sampleWind(this.field, p.lng, p.lat);
@@ -280,8 +334,7 @@ export class WindRenderer {
         continue;
       }
       if (Math.hypot(vector.u, vector.v) > 0 && dt > 0) {
-        ctx.strokeStyle =
-          colors[Math.min(240, Math.round(Math.hypot(vector.u, vector.v) * 3.6 * 4))];
+        ctx.strokeStyle = this.color(Math.hypot(vector.u, vector.v));
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -381,7 +434,7 @@ export class WindRenderer {
     }
     this.resize();
     if (!this.source()) {
-      if (this.map.isStyleLoaded()) this.install();
+      if (this.styleReady()) this.install();
       else this.map.on("idle", this.initialReady);
     }
     this.compose();
@@ -393,7 +446,7 @@ export class WindRenderer {
   };
   private visibility = () => this.resume();
   private initialReady = () => {
-    if (!this.disposed && !this.lost && this.map.isStyleLoaded()) this.restore();
+    if (!this.disposed && !this.lost && this.styleReady()) this.restore();
   };
   private restore = () => {
     this.map.off("idle", this.initialReady);
@@ -407,7 +460,7 @@ export class WindRenderer {
   };
   private contextRestored = () => {
     this.lost = false;
-    if (this.map.isStyleLoaded()) this.restore();
+    if (this.styleReady()) this.restore();
   };
   private clearDeferredCleanup = () => {
     this.map.off("style.load", this.removeRestoredSource);
@@ -435,7 +488,7 @@ export class WindRenderer {
     this.map.off("webglcontextlost", this.contextLost);
     this.map.off("webglcontextrestored", this.contextRestored);
     // MapLibre can restore the saved canvas source after disposal during context loss.
-    if (this.lost || (!this.source() && !this.map.isStyleLoaded())) {
+    if (this.lost || (!this.source() && !this.styleReady())) {
       this.map.on("style.load", this.removeRestoredSource);
       this.map.on("remove", this.clearDeferredCleanup);
     }

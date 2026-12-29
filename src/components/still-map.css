@@ -1,0 +1,47 @@
+/* The drawing on Home grows into the one on the map page, see map-drawing.tsx. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(.map-grow) {
+  animation-duration: 400ms;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.still-map {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.still-map :is(path, circle) {
+  vector-effect: non-scaling-stroke;
+  stroke: var(--soft);
+  stroke-width: 1px;
+  stroke-linejoin: round;
+}
+.still-map .still-gap {
+  stroke: var(--line);
+  stroke-dasharray: 3 5;
+}
+.still-region,
+.still-marker circle {
+  fill: var(--level);
+}
+.still-region:not([data-level]),
+.still-marker:not([data-level]) circle {
+  fill: var(--land);
+}
+/* Lies under the shape, so that a small region still shows its colour. */
+.still-map .still-outline {
+  stroke: var(--ink);
+  stroke-width: 9px;
+}
+/* A band between the outline and the level, which can be as light, or as dark, as the outline. */
+.still-map .still-region[data-current],
+.still-map .still-marker[data-current] .still-dot {
+  stroke: var(--tile);
+  stroke-width: 4px;
+  paint-order: stroke;
+}
+.still-map .still-marker[data-current] path {
+  stroke: var(--ink);
+}

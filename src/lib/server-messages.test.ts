@@ -5,7 +5,7 @@ vi.mock("server-only", () => ({}));
 
 import { getSnapshot } from "../server/data";
 import { DEMO_CLOCK } from "./demo-time";
-import { serverMessage } from "./server-messages";
+import { serverMessage, unavailableReason } from "./server-messages";
 import { createDemoWindField } from "./wind";
 
 /** Every fixed message the server files can send, read from their source. */
@@ -36,9 +36,10 @@ describe("server messages in Malay", () => {
     for (const mode of ["live", undefined])
       expect(serverMessage(getSnapshot(undefined, mode).message, "bm").lang).toBe("ms");
   });
-  it("translates the grid description of the demo wind field", () => {
-    const field = createDemoWindField(DEMO_CLOCK)!;
-    expect(serverMessage(field.resolution, "bm").lang).toBe("ms");
+  it.each(["varied", "calm"] as const)("translates what the %s demo wind says", (pattern) => {
+    const { model, resolution, attribution } = createDemoWindField(DEMO_CLOCK, pattern)!;
+    for (const text of [model, resolution, attribution[0].name])
+      expect(serverMessage(text, "bm").lang, text).toBe("ms");
   });
   it("keeps the values inside a translated message", () => {
     expect(serverMessage("Wind provider unavailable (HTTP 502).", "bm").text).toContain("HTTP 502");
@@ -62,5 +63,28 @@ describe("server messages in Malay", () => {
   it("leaves English alone and marks an unknown message as English", () => {
     expect(serverMessage("WAQI request failed.", "en").text).toBe("WAQI request failed.");
     expect(serverMessage("Something new.", "bm")).toEqual({ text: "Something new.", lang: "en" });
+  });
+});
+
+describe("the reason live readings are unavailable", () => {
+  it.each([
+    ["WAQI rate limit reached; try again later.", "reasonBusy"],
+    ["WAQI upstream request budget reached.", "reasonBusy"],
+    [
+      "Live request budget reached for this server process (six requests per minute). Try again after the current window expires.",
+      "reasonBusy",
+    ],
+    ["Set DATA_MODE=demo to view clearly labelled synthetic data.", "reasonNotSetUp"],
+    ["WAQI rejected the configured credential.", "reasonNotSetUp"],
+    ["WAQI_MAX_REQUESTS must be an integer from 1 to 162.", "reasonNotSetUp"],
+    [
+      "Configure a private WAQI_API_TOKEN in .env.local to request live observations. No demo readings are substituted.",
+      "reasonNotSetUp",
+    ],
+    ["WAQI request timed out or returned an invalid response.", "reasonNoAnswer"],
+    ["WAQI request cancelled or hydration deadline reached.", "reasonNoAnswer"],
+    ["Something new.", "reasonNoAnswer"],
+  ])("sorts %j", (message, reason) => {
+    expect(unavailableReason(message)).toBe(reason);
   });
 });

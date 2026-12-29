@@ -60,6 +60,12 @@ export type Snapshot = {
     omitted: number;
     failed: number;
     limited: boolean;
+    /**
+     * Discovered locations per region. Left out if any location came without coordinates. A region
+     * with none has no key. Counts use the map listing's coordinates, which can differ from the
+     * station's own, so a count can be lower than the number of stations shown.
+     */
+    byRegion?: Record<string, number>;
   };
 };
 export type HistoryPoint = { observedAt: string; value: number | null };

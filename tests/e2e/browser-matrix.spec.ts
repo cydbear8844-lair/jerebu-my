@@ -1,7 +1,25 @@
-import { test, expect, type Page } from "@playwright/test";
+import {
+  expect,
+  LATEST,
+  listRow,
+  mapCanvas,
+  mapPage,
+  mapReady,
+  nearMe,
+  nearMeCard,
+  nearMeStation,
+  open,
+  openMap,
+  openRegion,
+  ready,
+  regionPanel,
+  sidewaysScroll,
+  test,
+  type Page,
+} from "./helpers";
 import os from "node:os";
 
-test.use({ video: "on" });
+test.use({ video: "retain-on-failure" });
 let events: { kind: string; message: string }[] = [];
 
 test.beforeEach(async ({ page, browser, browserName }, testInfo) => {
@@ -63,27 +81,16 @@ test.afterEach(async ({}, testInfo) => {
   });
 });
 
-async function ready(page: Page) {
-  await page.goto("/");
-  await expect(page.locator(".data-banner")).toContainText("DEMO DATA");
-  await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
-  await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
+/** From the map to a region's own page by keyboard, the way that every browser and phone has. */
+async function visitRegion(page: Page, name: string) {
+  await openRegion(page, name);
+  await expect(regionPanel(page).getByRole("heading", { name, exact: true })).toBeFocused();
+  await page.getByRole("link", { name: `See details of ${name}`, exact: true }).press("Enter");
+  await expect(page).toHaveURL(`/region/${name.toLowerCase()}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
 
-async function selectRegion(page: Page, slug: string) {
-  if ((page.viewportSize()?.width ?? 1440) < 768)
-    await page.getByRole("button", { name: "List · 16", exact: true }).click();
-  const link = page.locator(`.region-row[href='/region/${slug}']`);
-  await link.focus();
-  await link.press("Enter");
-  if ((page.viewportSize()?.width ?? 1440) < 768) {
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByRole("link", { name: "View dashboard", exact: true }).click();
-  }
-  await expect(page).toHaveURL(`/region/${slug}`);
-}
-
-test("real WebGL, native geolocation grant, finite motion and territory keyboard navigation", async ({
+test("real WebGL, native geolocation grant, finite motion and region keyboard navigation", async ({
   page,
   context,
 }, testInfo) => {
@@ -91,7 +98,8 @@ test("real WebGL, native geolocation grant, finite motion and territory keyboard
   await context.setGeolocation({ latitude: 3, longitude: 101.5, accuracy: 25 });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await ready(page);
+  await openMap(page);
+  await expect(page.getByText("Demo: simulated readings")).toBeVisible();
   const webgl = await page.evaluate(() => {
     const contexts = (window as unknown as { matrixContexts: WebGLRenderingContext[] })
       .matrixContexts;
@@ -110,47 +118,43 @@ test("real WebGL, native geolocation grant, finite motion and territory keyboard
     contentType: "application/json",
   });
   expect(await page.evaluate(() => window.isSecureContext)).toBe(true);
-  await page.locator(".map-stage").scrollIntoViewIfNeeded();
-  await page.screenshot({ path: testInfo.outputPath("map-viewport.png") });
-  await page.screenshot({ path: testInfo.outputPath("overview.png"), fullPage: true });
-  await page.getByRole("button", { name: "Near me", exact: true }).click();
-  await expect(page.locator(".near-me-button")).toHaveAttribute("data-location-phase", "settled");
-  await expect(page.locator(".near-me-station")).toBeVisible();
+  await nearMe(page);
+  await expect(nearMeStation(page)).toBeVisible();
+  const ring = page.getByTestId("near-me-ring");
   if (testInfo.project.use.reducedMotion === "reduce") {
     expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(
       true,
     );
-    expect(
-      await page.locator(".near-me-ring").evaluate((ring) => getComputedStyle(ring).animationName),
-    ).toBe("none");
+    expect(await ring.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
   }
   await expect
     .poll(() =>
-      page
-        .locator(".near-me-ring")
-        .evaluate(
-          (ring) =>
-            ring.getAnimations().filter((animation) => animation.playState === "running").length,
-        ),
+      ring.evaluate(
+        (element) =>
+          element.getAnimations().filter((animation) => animation.playState === "running").length,
+      ),
     )
     .toBe(0);
-  await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
-  await page.screenshot({ path: testInfo.outputPath("location.png"), fullPage: true });
+  await mapReady(page);
   await page.getByRole("button", { name: "Dismiss location result" }).click();
-  await selectRegion(page, "putrajaya");
-  await expect(page.locator(".location-heading h1")).toHaveText("Putrajaya");
-  await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
-  await expect(page.locator("canvas.maplibregl-canvas")).toHaveCount(1);
+  await openRegion(page, "Putrajaya");
+  await expect(mapCanvas(page)).toHaveCount(1);
+  await page.getByRole("link", { name: "See details of Putrajaya", exact: true }).press("Enter");
+  await expect(page).toHaveURL("/region/putrajaya");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Putrajaya");
+  // WebKit reports a request that a reload cancels as an error of the page.
+  await page.waitForLoadState("networkidle");
   await page.reload();
-  await expect(page.locator(".location-heading h1")).toHaveText("Putrajaya");
+  await ready(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Putrajaya");
   expect(errors).toEqual([]);
 });
 
-test("touch-capable replay controls, pause, latest, sheet focus and viewport rotation", async ({
+test("touch-capable replay controls, pause, latest, panel focus and viewport rotation", async ({
   page,
   isMobile,
-}, testInfo) => {
-  await ready(page);
+}) => {
+  await openMap(page);
   const slider = page.getByRole("slider", { name: "Observation time" });
   const latest = await slider.inputValue();
   if (isMobile) {
@@ -161,10 +165,7 @@ test("touch-capable replay controls, pause, latest, sheet focus and viewport rot
     await expect(slider).not.toHaveValue(latest);
   }
   await slider.press("ArrowLeft");
-  await expect(page.locator("main.overview-page")).not.toHaveAttribute(
-    "data-snapshot-at",
-    new Date(Number(latest)).toISOString(),
-  );
+  await expect(mapPage(page)).not.toHaveAttribute("data-snapshot-at", LATEST);
   await page.getByRole("combobox", { name: "Playback speed" }).selectOption("0.5");
   await page.getByRole("button", { name: "Play hourly observations" }).click();
   await page.getByRole("button", { name: "Pause playback" }).click();
@@ -172,14 +173,16 @@ test("touch-capable replay controls, pause, latest, sheet focus and viewport rot
   await page.getByRole("button", { name: "Latest available", exact: true }).click();
   await expect(slider).toHaveValue(latest);
   if (isMobile) {
-    await page.getByRole("button", { name: "List · 16", exact: true }).tap();
-    const link = page.locator(".region-row[href='/region/labuan']");
-    await link.focus();
-    await link.press("Enter");
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath("sheet.png"), fullPage: true });
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await list.tap();
+    await expect(page.getByTestId("list-panel")).toBeVisible();
+    await (await listRow(page, "Labuan")).press("Enter");
+    await expect(regionPanel(page)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Labuan", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(link).toBeFocused();
+    await expect(regionPanel(page)).toHaveCount(0);
+    // The row went with the list, so the focus returns to the button that opens it.
+    await expect(list).toBeFocused();
   }
   for (const viewport of [
     { width: 844, height: 390 },
@@ -187,13 +190,7 @@ test("touch-capable replay controls, pause, latest, sheet focus and viewport rot
     { width: 390, height: 844 },
   ]) {
     await page.setViewportSize(viewport);
-    await expect
-      .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-      .toBe(true);
-    await page.screenshot({
-      path: testInfo.outputPath(`layout-${viewport.width}.png`),
-      fullPage: true,
-    });
+    await expect.poll(() => sidewaysScroll(page)).toBeLessThanOrEqual(0);
   }
 });
 
@@ -208,33 +205,36 @@ test("WebGL context failure keeps accessible list navigation", async ({ page }) 
       return original.apply(this, args);
     } as typeof original;
   });
-  await page.goto("/");
-  await expect(page.locator(".map-fallback")).toBeVisible();
-  await page.locator(".map-fallback").getByRole("button", { name: "List", exact: true }).click();
-  await expect(page.getByRole("textbox", { name: "Search regions" })).toBeFocused();
-  await expect(page.locator(".region-list a")).toHaveCount(16);
-  await selectRegion(page, "labuan");
-  await expect(page.locator(".location-heading h1")).toHaveText("Labuan");
+  await open(page, "/map");
+  await expect(page.getByTestId("map-status")).toHaveText(
+    "The map isn't available here. Choose a region from the list.",
+  );
+  await expect(page.getByTestId("list-panel").getByRole("listitem")).toHaveCount(16);
+  await (await listRow(page, "Labuan")).press("Enter");
+  await expect(page.getByRole("heading", { level: 2, name: "Labuan" })).toBeFocused();
+  await page.getByRole("link", { name: "See details of Labuan", exact: true }).press("Enter");
+  await expect(page).toHaveURL("/region/labuan");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Labuan");
 });
 
 test("offline replay keeps last committed snapshot and permits retry", async ({
   page,
   context,
 }) => {
-  await ready(page);
-  const committed = await page.locator("main.overview-page").getAttribute("data-snapshot-at");
+  await openMap(page);
+  await expect(mapPage(page)).toHaveAttribute("data-snapshot-at", LATEST);
   await context.setOffline(true);
   await page.getByRole("slider", { name: "Observation time" }).press("ArrowLeft");
-  await expect(page.locator("main.overview-page")).toHaveAttribute("data-snapshot-at", committed!);
-  await expect(page.locator(".playback-status")).toContainText(
-    "previous snapshot remains displayed",
-  );
+  await expect(
+    page
+      .getByRole("region", { name: "Observation timeline" })
+      .getByRole("status")
+      .filter({ hasText: /previous snapshot remains displayed/i }),
+  ).toBeVisible();
+  await expect(mapPage(page)).toHaveAttribute("data-snapshot-at", LATEST);
   await context.setOffline(false);
   await page.getByRole("slider", { name: "Observation time" }).press("ArrowLeft");
-  await expect(page.locator("main.overview-page")).not.toHaveAttribute(
-    "data-snapshot-at",
-    committed!,
-  );
+  await expect(mapPage(page)).not.toHaveAttribute("data-snapshot-at", LATEST);
 });
 
 test("native permission denial followed by granted retry", async ({
@@ -243,7 +243,7 @@ test("native permission denial followed by granted retry", async ({
   browserName,
 }, testInfo) => {
   await context.grantPermissions([]);
-  await ready(page);
+  await openMap(page);
   const permission = await page.evaluate(async () => ({
     secure: isSecureContext,
     state: (await navigator.permissions.query({ name: "geolocation" })).state,
@@ -255,7 +255,7 @@ test("native permission denial followed by granted retry", async ({
   expect(permission.secure).toBe(true);
   expect(permission.state).toBe(browserName === "webkit" ? "prompt" : "denied");
   await page.getByRole("button", { name: "Near me", exact: true }).click();
-  await expect(page.locator(".near-me-card")).toContainText("permission denied");
+  await expect(nearMeCard(page)).toContainText("permission denied");
   await context.grantPermissions(["geolocation"]);
   await context.setGeolocation({ latitude: 3, longitude: 101.5, accuracy: 25 });
   if (browserName === "webkit") {
@@ -264,11 +264,11 @@ test("native permission denial followed by granted retry", async ({
       contentType: "text/plain",
     });
     await page.reload();
-    await expect(page.locator(".map-shell[data-map-loaded=true]")).toBeVisible();
+    await ready(page);
+    await mapReady(page);
   }
-  await page.getByRole("button", { name: "Near me", exact: true }).click();
-  await expect(page.locator(".near-me-button")).toHaveAttribute("data-location-phase", "settled");
-  await expect(page.locator(".near-me-station")).toBeVisible();
+  await nearMe(page);
+  await expect(nearMeStation(page)).toBeVisible();
 });
 
 test("map navigation keeps window listeners, markers and canvases bounded", async ({
@@ -302,61 +302,43 @@ test("map navigation keeps window listeners, markers and canvases bounded", asyn
         Object.fromEntries([...listeners].map(([key, value]) => [key, value.size])),
     });
   });
-  await ready(page);
-  const samples: { listeners: Record<string, number>; markers: number; canvases: number }[] = [];
-  for (const slug of ["selangor", "sabah", "labuan", "putrajaya"]) {
-    await selectRegion(page, slug);
-    await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
-    await page.goBack();
-    await expect(page).toHaveURL("/");
-    await expect(page.locator(".overview-heading h1")).toHaveText("MALAYSIA AIR QUALITY");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    await expect(page.locator(".map-shell")).toHaveAttribute("data-camera-state", "idle");
-    await testInfo.attach(`before-focus-reset-${slug}`, {
-      body: JSON.stringify(
-        await page.evaluate(() => ({
-          activeElement: document.activeElement?.outerHTML,
-          previews: document.querySelectorAll(".map-preview").length,
-          exitingPanels: document.querySelectorAll(".region-information.is-exiting").length,
-          listeners: (
-            window as unknown as { matrixListenerCounts: () => Record<string, number> }
-          ).matrixListenerCounts(),
-        })),
-      ),
-      contentType: "application/json",
-    });
-    await page.getByRole("button", { name: "Near me", exact: true }).focus();
-    await page.locator(".overview-heading h1").hover();
-    await expect(page.locator(".map-preview")).toHaveCount(0);
-    await expect(page.locator(".region-information")).toHaveCount(0);
-    if (samples.length > 0) {
-      await expect
-        .poll(() =>
-          page.evaluate(() =>
-            (
-              window as unknown as { matrixListenerCounts: () => Record<string, number> }
-            ).matrixListenerCounts(),
-          ),
-        )
-        .toEqual(samples[0].listeners);
-    }
-    samples.push(
-      await page.evaluate(() => ({
-        listeners: (
-          window as unknown as { matrixListenerCounts: () => Record<string, number> }
-        ).matrixListenerCounts(),
-        markers: document.querySelectorAll(".maplibregl-marker").length,
-        canvases: document.querySelectorAll("canvas.maplibregl-canvas").length,
-      })),
+  await openMap(page);
+  const samples: { listeners: Record<string, number>; elements: number; canvases: number }[] = [];
+  const listeners = () =>
+    page.evaluate(() =>
+      (
+        window as unknown as { matrixListenerCounts: () => Record<string, number> }
+      ).matrixListenerCounts(),
     );
+  for (const name of ["Selangor", "Sabah", "Labuan", "Putrajaya"]) {
+    await openRegion(page, name);
+    await page.goBack();
+    await expect(page).toHaveURL("/map");
+    await expect(regionPanel(page)).toHaveCount(0);
+    await mapReady(page);
+    await page.getByRole("button", { name: "Near me", exact: true }).focus();
+    await page.getByRole("heading", { level: 1 }).hover();
+    if (samples.length > 0) await expect.poll(listeners).toEqual(samples[0].listeners);
+    samples.push({
+      listeners: await listeners(),
+      // Everything on the map, with its markers.
+      elements: await page.evaluate(
+        () => document.querySelectorAll('[data-testid="map-shell"] *').length,
+      ),
+      canvases: await mapCanvas(page).count(),
+    });
   }
   await testInfo.attach("lifecycle-counts", {
     body: JSON.stringify(samples, null, 2),
     contentType: "application/json",
   });
-  for (const sample of samples.slice(1)) {
+  for (const sample of samples) {
     expect(sample.canvases).toBe(1);
-    expect(sample.markers).toBe(samples[0].markers);
+    expect(sample.elements).toBe(samples[0].elements);
     expect(sample.listeners).toEqual(samples[0].listeners);
   }
+  await visitRegion(page, "Sabah");
+  await page.goBack();
+  await expect(regionPanel(page)).toBeVisible();
+  await expect(mapCanvas(page)).toHaveCount(1);
 });

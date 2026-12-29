@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { About } from "@/components/about";
-import { getRequestSnapshot } from "@/server/request-snapshot";
+import { dictionary } from "@/lib/i18n";
 import { projectSupportAvailable } from "@/lib/project-info";
+import { dataMode } from "@/server/data-mode";
 
-export default async function Page() {
-  const snapshot = await getRequestSnapshot();
-  return <About supportAvailable={projectSupportAvailable(snapshot.mode)} />;
+export const metadata: Metadata = { title: dictionary.en.howThisWorks };
+
+export default function Page() {
+  return <About supportAvailable={projectSupportAvailable(dataMode())} />;
 }

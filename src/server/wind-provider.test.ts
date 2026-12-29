@@ -106,6 +106,37 @@ describe("wind server boundary", () => {
     await expect(load("2026-10-15T10:00:00Z")).rejects.toThrow("budget");
     expect(fetcher).toHaveBeenCalledTimes(4);
   });
+  it("writes one line for each request to the provider, and none for a kept or refused one", async () => {
+    const lines = vi.spyOn(console, "info").mockImplementation(() => {});
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockImplementation(
+        async (input) =>
+          new Response(
+            JSON.stringify(body(new URL(String(input)).searchParams.get("start_date")!)),
+          ),
+      );
+    let clock = now;
+    const load = createWindLoader(fetcher, () => clock);
+    await load("2026-10-19T10:00:00Z");
+    expect(lines.mock.calls).toEqual([
+      ['{"event":"wind-request","day":"2026-10-19","kind":"forecast","inHour":1,"inDay":1}'],
+    ]);
+    await load("2026-10-19T11:00:00Z");
+    expect(lines).toHaveBeenCalledTimes(1);
+    clock += 2 * 3_600_000;
+    for (const day of [18, 17, 16, 15]) await load(`2026-10-${day}T10:00:00Z`);
+    expect(JSON.parse(lines.mock.lastCall![0])).toEqual({
+      event: "wind-request",
+      day: "2026-10-15",
+      kind: "historical-forecast",
+      inHour: 4,
+      inDay: 5,
+    });
+    await expect(load("2026-10-14T10:00:00Z")).rejects.toThrow("budget");
+    expect(lines).toHaveBeenCalledTimes(5);
+    lines.mockRestore();
+  });
   it("route validates timestamps and returns explicit demo or unavailable", async () => {
     expect((await GET(new Request("http://localhost/api/wind?at=bad"))).status).toBe(400);
     expect(

@@ -1,0 +1,188 @@
+.places {
+  container: places / inline-size;
+  padding: 8px max(var(--gutter), env(safe-area-inset-right), calc((100% - 90rem) / 2)) 48px
+    max(var(--gutter), env(safe-area-inset-left), calc((100% - 90rem) / 2));
+  line-height: 1.45;
+}
+.places-body > :not(.places-list) {
+  max-width: 46rem;
+}
+.places-demo {
+  width: fit-content;
+  margin-bottom: 0.75rem;
+  padding: 4px 12px;
+  background: var(--tile);
+  border: 1px solid var(--ink);
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.places-title {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: clamp(2rem, 1.5rem + 2vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.05;
+  overflow-wrap: break-word;
+}
+.places-hint {
+  margin-top: 8px;
+}
+
+.places-notice {
+  margin-top: 16px;
+  padding: 16px 18px;
+  background: var(--tile);
+  border: 1px solid var(--soft);
+  border-radius: 18px;
+}
+.places-notice-title {
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.places-notice .sky-action,
+.places-notice .sky-button {
+  margin-top: 12px;
+}
+.places-notice .sky-progress {
+  margin-top: 4px;
+}
+
+.places-search {
+  margin-top: 20px;
+}
+.place-save:focus-visible,
+.place-details:focus-visible,
+.places-list h2:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+
+.places-list {
+  max-width: 72rem;
+  margin-top: 24px;
+  padding: 12px 12px 8px;
+  background: var(--tile);
+  border-radius: 18px;
+}
+.places-list h2 {
+  margin: 4px 6px 8px;
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  border-radius: 8px;
+}
+.places-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.places-empty {
+  margin: 0 6px 12px;
+  color: var(--ink);
+}
+
+.place-row-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-areas:
+    "main main"
+    "details save";
+  align-items: center;
+  column-gap: 4px;
+}
+.place-details:active {
+  transform: translateY(1px);
+}
+.place-meta,
+.place-home {
+  grid-column: 1 / -1;
+}
+.place-meta {
+  color: var(--soft);
+  font-size: 0.9375rem;
+}
+.place-home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 2px 10px 2px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.place-home svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+.place-save {
+  grid-area: save;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: none;
+  color: var(--ink);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.place-save:hover {
+  background: var(--page);
+}
+.place-save svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  stroke-width: 2;
+}
+.place-details {
+  grid-area: details;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  color: var(--link);
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.place-details:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Room for name, level and both buttons side by side. "See details" takes two lines. */
+@container row (min-width: 18.5rem) {
+  .place-row-grid {
+    grid-template-columns: minmax(0, 1fr) min-content 44px;
+    grid-template-areas: "main details save";
+  }
+}
+@container row (min-width: 28rem) {
+  .place-row-grid {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+  }
+  .place-details {
+    white-space: nowrap;
+  }
+}
+
+/* The whole width of a computer screen: the lists run in two columns, down and then across. */
+@container places (min-width: 56rem) {
+  .places-list ul {
+    column-count: 2;
+    column-gap: 24px;
+  }
+}

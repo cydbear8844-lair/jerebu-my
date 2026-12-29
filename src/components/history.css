@@ -1,0 +1,103 @@
+.history-tools,
+.history-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 20px;
+}
+.history-custom {
+  margin-top: 12px;
+}
+.history-custom label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.history-custom input {
+  max-width: 100%;
+  min-height: 48px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+  font-size: 1rem;
+}
+.history-custom input:focus-visible,
+.history-table:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.history-custom p {
+  flex-basis: 100%;
+}
+.history-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.history-buttons .tile-button {
+  min-width: 48px;
+  padding-inline: 14px;
+}
+.tile-history .tile-button[aria-pressed="true"] {
+  background: var(--link);
+  color: var(--tile);
+}
+.history-period {
+  margin-top: 16px;
+}
+.history-view {
+  margin-top: 12px;
+}
+/* Keeps its height while the readings load, so that nothing below it moves. */
+.history-plot {
+  min-height: 21rem;
+  margin: 8px 0 12px;
+}
+.history-chart {
+  height: 18rem;
+}
+.history-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 8px;
+  font-size: 0.875rem;
+}
+.history-levels li,
+.history-level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.history-table {
+  max-height: 21rem;
+  overflow: auto;
+  border: 1px solid var(--soft);
+  border-radius: 12px;
+}
+.history-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+.history-table :is(th, td) {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.history-table th {
+  position: sticky;
+  top: 0;
+  background: var(--tile);
+  color: var(--soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.tile-history > .tile-note {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}

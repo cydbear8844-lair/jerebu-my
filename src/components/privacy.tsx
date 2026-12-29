@@ -2,62 +2,132 @@
 
 import Link from "next/link";
 import { usePreferences } from "./preferences";
+import "./info-page.css";
 
 export function Privacy() {
-  const { lang } = usePreferences();
-  const bm = lang === "bm";
+  const { lang, t } = usePreferences();
+  const say = (en: string, bm: string) => (lang === "bm" ? bm : en);
   return (
-    <main id="main" className="prose-page privacy-page">
-      <span className="section-label">JEREBU / MY</span>
-      <h1>{bm ? "Privasi" : "Privacy"}</h1>
-      <p className="lede">
-        {bm
-          ? "Cara JEREBU / MY menggunakan lokasi dan pilihan pelayar anda."
-          : "How JEREBU / MY uses your location and browser preferences."}
+    <main id="main" className="info-page">
+      <h1>{t("privacy")}</h1>
+      <p>
+        {say(
+          "How JEREBU / MY uses your location, and what your browser remembers.",
+          "Cara JEREBU / MY menggunakan lokasi anda, dan perkara yang diingati oleh pelayar anda.",
+        )}
       </p>
+
       <section>
-        <h2>{bm ? "Pilihan dalam pelayar" : "Browser preferences"}</h2>
+        <h2>{say("Your rough location", "Lokasi kasar anda")}</h2>
         <p>
-          {bm
-            ? "Bahasa, lokasi kegemaran dan tetapan paparan angin disimpan dalam storan setempat pelayar. Paparan peta boleh disimpan untuk sesi tab. Pilihan ini tidak memerlukan akaun dan boleh dibuang melalui tetapan data tapak dalam pelayar. Aplikasi ini tidak memasang kuki penjejakan atau perisian analitik."
-            : "Language, favourites and wind display settings are kept in your browser's local storage. The map view may be saved for the tab session. These preferences require no account and can be removed through your browser's site-data settings. The application does not install tracking cookies or analytics software."}
+          {say(
+            "The site estimates which state or federal territory you are in from rough location information supplied by its host, Cloudflare. It uses the estimate to choose the first place shown, and does not store it.",
+            "Laman ini menganggarkan negeri atau Wilayah Persekutuan tempat anda berada daripada maklumat lokasi kasar yang dibekalkan oleh hosnya, Cloudflare. Anggaran itu digunakan untuk memilih tempat pertama yang ditunjukkan, dan tidak disimpan.",
+          )}
         </p>
       </section>
+
       <section>
-        <h2>{bm ? "Berdekatan saya" : "Near Me"}</h2>
+        <h2>{say("Your exact location", "Lokasi tepat anda")}</h2>
         <p>
-          {bm
-            ? "Lokasi hanya diminta apabila anda memilih Berdekatan saya. Pelayar meminta kebenaran sebelum berkongsi lokasi. Koordinat digunakan dalam pelayar untuk mencari stesen layak terdekat. Aplikasi tidak menghantar koordinat lokasi anda ke pelayannya atau pembekal data, dan tidak memasukkannya dalam storan pelayar, URL atau analitik."
-            : "Location is requested only when you choose Near Me. Your browser asks permission before sharing a position. Coordinates are used in the browser to find the nearest eligible station. The application does not send your position to its server or data providers, or put it in browser storage, URLs or analytics."}
+          {say(
+            `Your browser is asked for your exact location only when you press "${t("useExactLocation")}" or "${t("nearMe")}", or on a later visit to Home if you pressed it there before and your browser still allows it. Choosing another place in Places stops Home from asking.`,
+            `Pelayar anda diminta memberikan lokasi tepat hanya apabila anda menekan "${t("useExactLocation")}" atau "${t("nearMe")}", atau pada lawatan kemudian ke Utama jika anda pernah menekannya di situ dan pelayar anda masih membenarkannya. Memilih tempat lain di halaman Tempat menghentikan permintaan oleh Utama.`,
+          )}
         </p>
         <p>
-          {bm
-            ? "Anda boleh menolak atau membatalkan kebenaran melalui tetapan pelayar dan terus melayari wilayah serta stesen."
-            : "You can deny or revoke permission in your browser settings and continue browsing regions and stations."}
+          {say(
+            "Your exact coordinates stay in your browser. They are used there to find the nearest station with a current reading, and are gone when you close or reload the page. The site does not send your position to its server or its data providers, or put it in browser storage or web addresses.",
+            "Koordinat tepat anda kekal dalam pelayar anda. Koordinat itu digunakan di situ untuk mencari stesen terdekat yang ada bacaan semasa, dan hilang apabila anda menutup atau memuat semula halaman. Laman ini tidak menghantar kedudukan anda ke pelayannya atau kepada pembekal datanya, dan tidak memasukkannya ke dalam storan pelayar atau alamat web.",
+          )}
+        </p>
+        <p>
+          {say(
+            `The browser remembers only the last region or station: the one you chose in Places, or the region of the station found with your exact location. "${t("nearMe")}" on the map is not remembered.`,
+            `Pelayar hanya mengingati wilayah atau stesen yang terakhir: yang anda pilih di halaman Tempat, atau wilayah bagi stesen yang ditemui dengan lokasi tepat anda. "${t("nearMe")}" pada peta tidak diingati.`,
+          )}
+        </p>
+        <p>
+          {say(
+            "The address of a page can name a region or station, but never your position.",
+            "Alamat halaman boleh menyebut wilayah atau stesen, tetapi tidak sekali-kali kedudukan anda.",
+          )}
+        </p>
+        <p>
+          {say(
+            "You can refuse or take back permission in your browser's settings and still use every page.",
+            "Anda boleh menolak atau menarik balik kebenaran dalam tetapan pelayar dan masih menggunakan semua halaman.",
+          )}
         </p>
       </section>
+
       <section>
-        <h2>{bm ? "Permintaan rangkaian" : "Network requests"}</h2>
+        <h2>{say("What your browser remembers", "Perkara yang diingati oleh pelayar anda")}</h2>
         <p>
-          {bm
-            ? "Sempadan peta, fon dan fail pemapar peta disediakan bersama aplikasi ini. Pemerhatian kualiti udara dan angin, apabila diaktifkan, diminta oleh pelayan aplikasi daripada pembekal yang dilabelkan. Permintaan ini menggunakan lokasi pembekal atau grid cuaca, bukan kedudukan peribadi anda."
-            : "Map boundaries, fonts and map-rendering files are served with this application. Air-quality and wind data, when enabled, are requested by the application server from the labelled providers. Those requests use provider locations or a weather grid, rather than your personal position."}
+          {say(
+            "These are kept in your browser's local storage, not on the site's server:",
+            "Perkara ini disimpan dalam storan setempat pelayar anda, bukan pada pelayan laman ini:",
+          )}
+        </p>
+        <ul>
+          <li>{say("Language", "Bahasa")}</li>
+          <li>{t("theme")}</li>
+          <li>{say("Saved places", "Tempat yang disimpan")}</li>
+          <li>
+            {say(
+              "The last region or station, and whether it came from your exact location",
+              "Wilayah atau stesen terakhir, dan sama ada ia ditemui melalui lokasi tepat anda",
+            )}
+          </li>
+          <li>{say("Wind settings for the map", "Tetapan angin untuk peta")}</li>
+          <li>{say("Whether movement is paused", "Sama ada gerakan dijeda")}</li>
+        </ul>
+        <p>
+          {say(
+            `The map's position and zoom can be kept until you close the tab, but not after "${t("nearMe")}" has moved the map to you.`,
+            `Kedudukan dan zum peta boleh disimpan sehingga anda menutup tab, tetapi tidak selepas "${t("nearMe")}" menggerakkan peta ke tempat anda.`,
+          )}{" "}
+          {say(
+            "Until then your browser also remembers that you have seen the map open.",
+            "Sehingga itu pelayar anda juga mengingati bahawa anda sudah melihat pembukaan peta.",
+          )}
         </p>
         <p>
-          {bm
-            ? "Hos dan perkhidmatan data boleh memproses maklumat permintaan teknikal, seperti alamat IP, mengikut polisi masing-masing. Penyimpanan log bergantung pada konfigurasi hos."
-            : "Hosting and data services may process technical request information, such as IP addresses, under their own policies. Log retention depends on the hosting configuration."}
+          {say(
+            "No account is needed. You can remove all of this in your browser's settings for site data. The site installs no tracking cookies or analytics software.",
+            "Tiada akaun diperlukan. Anda boleh membuang semua ini melalui tetapan data tapak dalam pelayar. Laman ini tidak memasang kuki penjejakan atau perisian analitik.",
+          )}
         </p>
       </section>
+
       <section>
-        <h2>{bm ? "Pautan luar dan sokongan" : "External links and support"}</h2>
+        <h2>{say("What is sent over the internet", "Perkara yang dihantar melalui internet")}</h2>
         <p>
-          {bm
-            ? "Laman luar menggunakan polisi privasi masing-masing apabila anda mengikut pautan. Apabila tersedia, halaman sokongan menawarkan pautan PayPal dan QR Maybank yang diberikan oleh pemilik projek. PayPal atau bank anda mengendalikan pembayaran; aplikasi ini tidak membenamkan widget pembayaran, menerima butiran kad atau mengesahkan pindahan."
-            : "External sites apply their own privacy policies when you follow a link. When available, the support page offers a PayPal link and Maybank QR supplied by the project owner. PayPal or your bank handles payments; this application does not embed a payment widget, receive card details or confirm transfers."}
+          {say(
+            "The map boundaries, fonts and map files come from this site. Its server asks the data providers for the air-quality readings and the wind. Those requests use station numbers, an area around Malaysia or a weather grid, not your position.",
+            "Sempadan peta, fon dan fail peta datang daripada laman ini. Pelayannya meminta bacaan kualiti udara dan maklumat angin daripada pembekal data. Permintaan itu menggunakan nombor stesen, kawasan sekitar Malaysia atau grid cuaca, bukan kedudukan anda.",
+          )}
+        </p>
+        <p>
+          {say(
+            "The host and the data providers may process technical details of requests, such as IP addresses, under their own policies. How long logs are kept depends on the host's settings.",
+            "Hos dan pembekal data boleh memproses butiran teknikal permintaan, seperti alamat IP, mengikut polisi masing-masing. Tempoh log disimpan bergantung pada tetapan hos.",
+          )}
         </p>
       </section>
-      <Link href="/about#credits">{bm ? "Data & Kredit" : "Data & Credits"}</Link>
+
+      <section>
+        <h2>{say("External links and support", "Pautan luar dan sokongan")}</h2>
+        <p>
+          {say(
+            "Other sites apply their own privacy policies when you follow a link. When available, the support page offers a PayPal link and a Maybank QR code supplied by the project owner. PayPal or your bank handles the payment. This site has no payment form, receives no card details and does not confirm transfers.",
+            "Laman lain menggunakan polisi privasi masing-masing apabila anda mengikut pautan. Apabila tersedia, halaman sokongan menawarkan pautan PayPal dan kod QR Maybank yang diberikan oleh pemilik projek. PayPal atau bank anda mengendalikan pembayaran. Laman ini tiada borang pembayaran, tidak menerima butiran kad dan tidak mengesahkan pindahan.",
+          )}
+        </p>
+        <p className="info-links">
+          <Link href="/about#credits">{say("Data & Credits", "Data & Kredit")}</Link>
+        </p>
+      </section>
     </main>
   );
 }

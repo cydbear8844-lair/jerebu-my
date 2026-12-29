@@ -1,5 +1,10 @@
+.near-me-button[aria-busy="true"] {
+  /* Two lines and not three on the narrowest phones, in Malay too. */
+  padding-inline: 8px;
+}
 .near-me-button[aria-busy="true"] svg {
-  animation: location-search 1.2s linear infinite;
+  /* Ends before the search can, which may take 10 seconds; the words carry on. */
+  animation: location-search 1.2s linear 4;
 }
 .near-me-button[data-location-phase="ping"] svg circle {
   transform-box: fill-box;
@@ -16,73 +21,55 @@
     opacity: 0;
   }
 }
-.near-me-card {
-  position: absolute;
-  z-index: 8;
-  /* Left of the zoom buttons, between the view buttons and the map credits. */
-  right: 76px;
-  bottom: 28px;
-  max-height: calc(100% - 96px);
-  overflow-y: auto;
-  width: min(320px, calc(100% - 94px));
-  padding: 16px;
-  background: var(--surface-panel);
-  color: var(--text-main);
-  border: 1px solid var(--border, #515861);
-  box-shadow: 0 6px 24px #0004;
-  font-size: 0.875rem;
-  line-height: 1.45;
+.map-panel.near-me-card {
+  padding-right: 48px;
 }
 .near-me-card p {
-  margin: 0 0 7px;
-}
-.near-me-card h3 {
-  font-size: 1.25rem;
-  font-family: "Barlow Condensed", sans-serif;
-  margin: 0 28px 6px 0;
+  margin-bottom: 6px;
 }
 .near-me-eyebrow {
-  color: var(--text-muted);
-  font-size: 0.75rem;
+  font-weight: 600;
 }
 .near-me-details[data-revealed="false"] {
   position: absolute;
-  left: 16px;
-  right: 16px;
+  right: 48px;
+  left: 18px;
   visibility: hidden;
   pointer-events: none;
 }
-.near-me-meta {
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
 .near-me-dismiss {
   position: absolute;
-  top: 0;
-  right: 0;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  color: inherit;
-  border: 0;
-  cursor: pointer;
+  top: 4px;
+  right: 4px;
+  margin: 0;
+}
+.near-me-card > [role="status"] {
+  padding-top: 8px;
 }
 .near-me-reading strong {
-  font-size: 1.65rem;
-  font-variant-numeric: tabular-nums;
+  font-family: "Barlow", "Arial Narrow", sans-serif;
+  font-size: 1.625rem;
+}
+.near-me-card .near-me-reading .place-swatch {
+  display: inline-block;
+}
+.near-me-card :is(.near-me-meta, .near-me-accuracy) {
+  color: var(--soft);
+  font-size: 0.875rem;
 }
 .near-me-link {
   display: inline-flex;
-  min-height: 44px;
   align-items: center;
+  min-height: 44px;
+  color: var(--link);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
-.near-me-accuracy {
-  color: var(--text-muted);
-  font-size: 0.75rem;
+.near-me-link:hover {
+  text-decoration-thickness: 2px;
+}
+.near-me-link:active {
+  transform: translateY(1px);
 }
 .near-me-user {
   width: 24px;
@@ -99,13 +86,13 @@
   overflow: visible;
 }
 .near-me-dot {
-  fill: #54ddc3;
-  stroke: #fff;
+  fill: var(--link);
+  stroke: var(--tile);
   stroke-width: 3px;
 }
 .near-me-ring {
   fill: none;
-  stroke: #54ddc3;
+  stroke: var(--link);
   stroke-width: 2px;
   transform-origin: 40px 40px;
   opacity: 0;
@@ -117,28 +104,30 @@
 .near-me-station {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 2px solid #fff;
-  background: #123d36;
-  color: #fff;
+  width: 1.5rem;
+  height: 1.5rem;
+  background: var(--ink);
+  color: var(--tile);
+  border: 2px solid var(--tile);
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px var(--link);
+  font-size: 0.8125rem;
   font-weight: 700;
-  font-size: 12px;
-  box-shadow: 0 0 0 2px #54ddc3;
 }
 .near-me-user-label {
   position: absolute;
   top: 28px;
   left: 50%;
-  transform: translateX(-50%);
-  padding: 3px 6px;
-  background: var(--surface-panel);
-  color: var(--text-main);
-  border: 1px solid #54ddc3;
+  padding: 2px 8px;
+  background: var(--tile);
+  color: var(--ink);
+  border: 1px solid var(--link);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.3;
   white-space: nowrap;
-  font:
-    500 12px/1.3 "IBM Plex Sans",
-    sans-serif;
+  transform: translateX(-50%);
 }
 @keyframes location-ping {
   from {
@@ -155,19 +144,8 @@
     transform: rotate(360deg);
   }
 }
-@media (max-width: 700px) {
-  /* Follows the map instead of covering a phone-sized one. */
-  .near-me-card {
-    position: relative;
-    inset: auto;
-    width: auto;
-    max-height: none;
-    padding: 12px 15px;
-    box-shadow: none;
-  }
-  .near-me-card p {
-    margin-bottom: 4px;
-  }
+/* A narrow map has little room for a panel. */
+@container map-stage (max-width: 43.99rem) {
   .near-me-accuracy {
     display: none;
   }

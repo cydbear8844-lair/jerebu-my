@@ -13,7 +13,7 @@ console.log("Copied matching MapLibre worker and shared modules for local-only r
 await mkdir(path.join(root, "docs/licenses"), { recursive: true });
 for (const [source, target] of [
   ["maplibre-gl/LICENSE.txt", "maplibre-BSD.txt"],
-  ["@fontsource/barlow-condensed/LICENSE", "barlow-condensed-OFL.txt"],
+  ["@fontsource/barlow/LICENSE", "barlow-OFL.txt"],
   ["@fontsource/ibm-plex-sans/LICENSE", "ibm-plex-sans-OFL.txt"],
   ["lucide-react/LICENSE", "lucide-LICENSE.txt"],
 ]) {
@@ -23,7 +23,7 @@ await mkdir(path.join(root, "public/licenses"), { recursive: true });
 for (const filename of [
   "mapcn-MIT.txt",
   "maplibre-BSD.txt",
-  "barlow-condensed-OFL.txt",
+  "barlow-OFL.txt",
   "ibm-plex-sans-OFL.txt",
   "lucide-LICENSE.txt",
 ]) {
