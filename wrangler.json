@@ -17,7 +17,9 @@
   "vars": {
     "DATA_MODE": "live",
     "WAQI_MAX_REQUESTS": "45",
-    "WIND_START": "off"
+    "WIND_START": "off",
+    "SITE_URL": "https://jerebu-my.cydbear8844.workers.dev",
+    "GOOGLE_SITE_VERIFICATION": "SjAkC5ToTJSGs4J-z_fg5_HQPWecQ6Lgpr-B6LMJ1bM"
   },
   "observability": {
     "enabled": true,

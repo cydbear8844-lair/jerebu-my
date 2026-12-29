@@ -11,7 +11,11 @@ type Props = { params: Promise<{ slug: string }> };
 /** The region names are the same in English and Malay. */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const region = getRegion((await params).slug);
-  return { title: region ? region.name : dictionary.en.pageNotFound };
+  if (!region) return { title: dictionary.en.pageNotFound };
+  return {
+    title: region.name,
+    description: `Air quality in ${region.name}, Malaysia: readings from its stations and advice for the level, in English and Malay. Not official IPU readings.`,
+  };
 }
 
 export default async function Page({ params }: Props) {

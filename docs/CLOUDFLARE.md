@@ -55,6 +55,15 @@ The adapter and Wrangler are pinned to 1.21.2 and 4.176.0. Next.js is at 16.5.3.
 
 The earlier `@node-minify/core` override, which forced patched `glob` 10.5.0 for [CVE-2025-64756](https://github.com/advisories/GHSA-5j98-mcp5-4vw2), was removed with adapter 1.21.2: that release uses `@node-minify/core` 10.5.0, which no longer depends on `glob`.
 
+## Search engines
+
+Search engines may list the pages only when `DATA_MODE` is `live` and `SITE_URL` in `wrangler.json` holds the site's https address. Demo data, previews without that setting and local copies answer `noindex, nofollow`, and their sitemap is empty. A copy of this site needs its own address there, or none.
+
+- `/sitemap.xml` names Home, Map, Places, How this works, Privacy, Support and the 16 regions. Station pages stay out of search results, because stations come and go with the feed.
+- `/robots.txt` keeps crawlers from `/api/`, where a call can cost a request to a provider.
+- A search result can stay for weeks. `data-nosnippet` therefore keeps the readings out of the text that Google quotes, and `noarchive` asks search engines not to offer a stored copy.
+- `GOOGLE_SITE_VERIFICATION` holds the code that proves to Google Search Console who owns the site. It is public. Without it Google ends the access to its reports.
+
 ## Log and the count of wind requests
 
 `wrangler.json` turns on Cloudflare's Workers Logs, to count how often the site asks Open-Meteo for the wind. `invocation_logs: false` leaves out the record of every visit, and `redact_query_string: true` removes the part of an address after the question mark. What stays is what the server writes itself, and its errors, for a limited time that depends on the plan.

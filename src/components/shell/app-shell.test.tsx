@@ -162,6 +162,11 @@ describe("once the readings arrive", () => {
     expect(screen.getByTestId("reading-value")).toHaveTextContent("81 AQI");
   });
 
+  it("keeps the readings out of the text that a search result may quote", async () => {
+    await open(<HomeScreen />, Promise.resolve(live));
+    expect(screen.getByTestId("reading-value").closest("[data-nosnippet]")).not.toBeNull();
+  });
+
   it("keeps one gate, with its demo time, from Home to About and back", async () => {
     vi.useFakeTimers();
     const earlier = "2026-12-21T02:00:00.000Z";
